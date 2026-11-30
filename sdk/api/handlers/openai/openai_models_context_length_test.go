@@ -3,6 +3,7 @@ package openai
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/MoeForge/moego/json"
@@ -12,15 +13,22 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers"
 )
 
-func TestOpenAIModelsExposeContextLength(t *testing.T) {
+func TestOpenAIModelsExposeContextLengthAndProviders(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	clientID := "openai-models-context-length-test"
 	modelRegistry := registry.GetGlobalRegistry()
-	modelRegistry.RegisterClient(clientID, "openai-compatibility", []*registry.ModelInfo{
-		{ID: "context-model", Object: "model", OwnedBy: "test", ContextLength: 131072},
-		{ID: "no-context-model", Object: "model", OwnedBy: "test"},
+	clientIDs := []string{"openai-models-providers-a", "openai-models-providers-b"}
+	modelRegistry.RegisterClient(clientIDs[0], "provider-a", []*registry.ModelInfo{
+		{ID: "context-model", Object: "model", OwnedBy: "provider-a", ContextLength: 131072},
+		{ID: "no-context-model", Object: "model", OwnedBy: "provider-a"},
 	})
-	t.Cleanup(func() { modelRegistry.UnregisterClient(clientID) })
+	modelRegistry.RegisterClient(clientIDs[1], "provider-b", []*registry.ModelInfo{
+		{ID: "context-model", Object: "model", OwnedBy: "provider-b"},
+	})
+	t.Cleanup(func() {
+		for _, clientID := range clientIDs {
+			modelRegistry.UnregisterClient(clientID)
+		}
+	})
 
 	engine := gin.New()
 	engine.GET("/v1/models", NewOpenAIAPIHandler(handlers.NewBaseAPIHandlers(&config.SDKConfig{}, nil)).OpenAIModels)
@@ -32,21 +40,36 @@ func TestOpenAIModelsExposeContextLength(t *testing.T) {
 
 	var payload struct {
 		Data []struct {
-			ID            string `json:"id"`
-			ContextLength *int64 `json:"context_length"`
+			ID            string   `json:"id"`
+			ContextLength *int64   `json:"context_length"`
+			Providers     []string `json:"providers"`
 		} `json:"data"`
 	}
 	if errUnmarshal := json.Unmarshal(recorder.Body.Bytes(), &payload); errUnmarshal != nil {
 		t.Fatal(errUnmarshal)
 	}
-	got := make(map[string]*int64, len(payload.Data))
+	type gotModel struct {
+		contextLength *int64
+		providers     []string
+	}
+	got := make(map[string]gotModel, len(payload.Data))
 	for _, model := range payload.Data {
-		got[model.ID] = model.ContextLength
+		got[model.ID] = gotModel{contextLength: model.ContextLength, providers: model.Providers}
 	}
-	if got["context-model"] == nil || *got["context-model"] != 131072 {
-		t.Fatalf("context-model context_length = %v, want 131072; body=%s", got["context-model"], recorder.Body.String())
+
+	shared := got["context-model"]
+	if shared.contextLength == nil || *shared.contextLength != 131072 {
+		t.Fatalf("context-model context_length = %v, want 131072; body=%s", shared.contextLength, recorder.Body.String())
 	}
-	if got["no-context-model"] != nil {
-		t.Fatalf("no-context-model context_length = %v, want omitted; body=%s", *got["no-context-model"], recorder.Body.String())
+	if want := []string{"provider-a", "provider-b"}; !slices.Equal(shared.providers, want) {
+		t.Fatalf("context-model providers = %v, want %v; body=%s", shared.providers, want, recorder.Body.String())
+	}
+
+	plain := got["no-context-model"]
+	if plain.contextLength != nil {
+		t.Fatalf("no-context-model context_length = %v, want omitted; body=%s", *plain.contextLength, recorder.Body.String())
+	}
+	if want := []string{"provider-a"}; !slices.Equal(plain.providers, want) {
+		t.Fatalf("no-context-model providers = %v, want %v; body=%s", plain.providers, want, recorder.Body.String())
 	}
 }

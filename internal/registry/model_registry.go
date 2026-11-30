@@ -1676,11 +1676,57 @@ func (r *ModelRegistry) buildAvailableModelsLocked(handlerType string, now time.
 
 		model := r.convertModelToMap(registration.Info, handlerType)
 		if model != nil {
+			if handlerType == "openai" {
+				if providers := registrationProviders(registration); len(providers) > 0 {
+					model["providers"] = providers
+				}
+				if contextLength := registrationContextLength(registration); contextLength > 0 {
+					model["context_length"] = contextLength
+				}
+			}
 			models = append(models, model)
 		}
 	}
 
 	return models, expiresAt
+}
+
+// registrationProviders returns the provider identifiers currently serving a
+// registered model, sorted for stable model-list output.
+func registrationProviders(registration *ModelRegistration) []string {
+	if registration == nil || len(registration.Providers) == 0 {
+		return nil
+	}
+	providers := make([]string, 0, len(registration.Providers))
+	for provider, count := range registration.Providers {
+		if provider != "" && count > 0 {
+			providers = append(providers, provider)
+		}
+	}
+	sort.Strings(providers)
+	return providers
+}
+
+// registrationContextLength returns the largest context window advertised by
+// any provider currently serving the model. InfoByProvider is authoritative for
+// registered providers; Info is the fallback when no provider is recorded.
+func registrationContextLength(registration *ModelRegistration) int {
+	if registration == nil {
+		return 0
+	}
+	best := 0
+	for _, info := range registration.InfoByProvider {
+		if info != nil && info.ContextLength > best {
+			best = info.ContextLength
+		}
+	}
+	if best > 0 {
+		return best
+	}
+	if registration.Info != nil {
+		return registration.Info.ContextLength
+	}
+	return 0
 }
 
 func cloneModelMaps(models []map[string]any) []map[string]any {

@@ -1120,6 +1120,11 @@ func (s *Server) handleHomeModels(c *gin.Context) {
 		if entry.contextLength > 0 {
 			model["context_length"] = entry.contextLength
 		}
+		if len(entry.providers) > 0 {
+			providers := append([]string(nil), entry.providers...)
+			sort.Strings(providers)
+			model["providers"] = providers
+		}
 		filtered = append(filtered, model)
 	}
 	s.writeModelListResponse(c, "openai", gin.H{
@@ -1472,7 +1477,7 @@ func decodeHomeModels(raw []byte) ([]homeModelEntry, error) {
 				if out[index].description == "" && description != "" {
 					out[index].description = description
 				}
-				if out[index].contextLength <= 0 && contextLength > 0 {
+				if contextLength > out[index].contextLength {
 					out[index].contextLength = contextLength
 				}
 				if out[index].maxContextLength <= 0 && maxContextLength > 0 {

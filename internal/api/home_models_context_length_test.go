@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/MoeForge/moego/json"
@@ -10,14 +11,17 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/home"
 )
 
-func TestHomeModelsExposeContextLength(t *testing.T) {
+func TestHomeModelsExposeContextLengthAndProviders(t *testing.T) {
 	server := newTestServer(t)
 	server.cfg.Home.Enabled = true
 	engine := gin.New()
 	engine.GET("/v1/models", server.unifiedModelsHandler(nil, nil))
 
 	previousHome := home.Current()
-	home.SetCurrent(newHomeCatalogClient(t, `{"openai":[{"id":"home-model","context_length":262144},{"id":"home-model-no-context"}]}`))
+	home.SetCurrent(newHomeCatalogClient(t, `{
+		"openai": [{"id": "home-model", "context_length": 262144}, {"id": "home-model-no-context"}],
+		"zeta": [{"id": "home-model", "context_length": 524288}]
+	}`))
 	t.Cleanup(func() { home.SetCurrent(previousHome) })
 
 	recorder := httptest.NewRecorder()
@@ -28,21 +32,36 @@ func TestHomeModelsExposeContextLength(t *testing.T) {
 
 	var payload struct {
 		Data []struct {
-			ID            string `json:"id"`
-			ContextLength *int64 `json:"context_length"`
+			ID            string   `json:"id"`
+			ContextLength *int64   `json:"context_length"`
+			Providers     []string `json:"providers"`
 		} `json:"data"`
 	}
 	if errUnmarshal := json.Unmarshal(recorder.Body.Bytes(), &payload); errUnmarshal != nil {
 		t.Fatal(errUnmarshal)
 	}
-	got := make(map[string]*int64, len(payload.Data))
+	type gotModel struct {
+		contextLength *int64
+		providers     []string
+	}
+	got := make(map[string]gotModel, len(payload.Data))
 	for _, model := range payload.Data {
-		got[model.ID] = model.ContextLength
+		got[model.ID] = gotModel{contextLength: model.ContextLength, providers: model.Providers}
 	}
-	if got["home-model"] == nil || *got["home-model"] != 262144 {
-		t.Fatalf("home-model context_length = %v, want 262144; body=%s", got["home-model"], recorder.Body.String())
+
+	shared := got["home-model"]
+	if shared.contextLength == nil || *shared.contextLength != 524288 {
+		t.Fatalf("home-model context_length = %v, want 524288; body=%s", shared.contextLength, recorder.Body.String())
 	}
-	if got["home-model-no-context"] != nil {
-		t.Fatalf("home-model-no-context context_length = %v, want omitted; body=%s", *got["home-model-no-context"], recorder.Body.String())
+	if want := []string{"openai", "zeta"}; !slices.Equal(shared.providers, want) {
+		t.Fatalf("home-model providers = %v, want %v; body=%s", shared.providers, want, recorder.Body.String())
+	}
+
+	plain := got["home-model-no-context"]
+	if plain.contextLength != nil {
+		t.Fatalf("home-model-no-context context_length = %v, want omitted; body=%s", *plain.contextLength, recorder.Body.String())
+	}
+	if want := []string{"openai"}; !slices.Equal(plain.providers, want) {
+		t.Fatalf("home-model-no-context providers = %v, want %v; body=%s", plain.providers, want, recorder.Body.String())
 	}
 }

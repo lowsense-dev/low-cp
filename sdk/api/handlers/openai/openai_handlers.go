@@ -105,6 +105,11 @@ func (h *OpenAIAPIHandler) OpenAIModels(c *gin.Context) {
 			filteredModel["context_length"] = contextLength
 		}
 
+		// Add the providers serving this model ID
+		if providers, exists := model["providers"]; exists {
+			filteredModel["providers"] = providers
+		}
+
 		filteredModels[i] = filteredModel
 	}
 
