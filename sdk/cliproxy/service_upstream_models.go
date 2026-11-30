@@ -14,8 +14,8 @@ import (
 
 const upstreamModelsDiscoveryTimeout = 30 * time.Second
 
-// upstreamModelIDs fetches the provider's own model list for an API-key auth.
-func upstreamModelIDs(ctx context.Context, family string, auth *coreauth.Auth) ([]string, error) {
+// upstreamModelList fetches the provider's own model list for an API-key auth.
+func upstreamModelList(ctx context.Context, family string, auth *coreauth.Auth) ([]upstreammodels.Model, error) {
 	if auth == nil || auth.Attributes == nil || strings.TrimSpace(auth.Attributes["api_key"]) == "" {
 		return nil, nil
 	}
@@ -33,7 +33,7 @@ func upstreamModelIDs(ctx context.Context, family string, auth *coreauth.Auth) (
 	if err != nil {
 		return nil, err
 	}
-	return upstreammodels.Fetch(http.DefaultClient, req)
+	return upstreammodels.FetchModels(http.DefaultClient, req)
 }
 
 func upstreamModelHeaders(attrs map[string]string) map[string]string {
@@ -50,35 +50,35 @@ func upstreamModelHeaders(attrs map[string]string) map[string]string {
 }
 
 func (s *Service) upstreamModelsOrFallback(ctx context.Context, family string, auth *coreauth.Auth, fallback []*ModelInfo, ownedBy, modelType, metadataChannel string) []*ModelInfo {
-	ids, err := upstreamModelIDs(ctx, family, auth)
-	if err != nil || len(ids) == 0 {
+	models, err := upstreamModelList(ctx, family, auth)
+	if err != nil || len(models) == 0 {
 		if err != nil {
 			log.WithError(err).Warnf("model discovery failed for %s; keeping the existing catalog", family)
 		}
 		return fallback
 	}
-	return buildDiscoveredModels(ids, ownedBy, modelType, metadataChannel)
+	return buildDiscoveredModels(models, ownedBy, modelType, metadataChannel)
 }
 
 func (s *Service) upstreamOpenAICompatibilityModels(ctx context.Context, auth *coreauth.Auth, name string) []*ModelInfo {
-	ids, err := upstreamModelIDs(ctx, "openai-compatibility", auth)
-	if err != nil || len(ids) == 0 {
+	models, err := upstreamModelList(ctx, "openai-compatibility", auth)
+	if err != nil || len(models) == 0 {
 		if err != nil {
 			log.WithError(err).Warnf("model discovery failed for OpenAI-compatible provider %s", name)
 		}
 		return nil
 	}
-	return buildOpenAICompatibilityConfigModels(&config.OpenAICompatibility{Name: name, Models: discoveredModelEntries(ids)})
+	return buildOpenAICompatibilityConfigModels(&config.OpenAICompatibility{Name: name, Models: discoveredModelEntries(models)})
 }
 
-func buildDiscoveredModels(ids []string, ownedBy, modelType, metadataChannel string) []*ModelInfo {
-	return buildConfigModels(discoveredModelEntries(ids), ownedBy, modelType, metadataChannel)
+func buildDiscoveredModels(models []upstreammodels.Model, ownedBy, modelType, metadataChannel string) []*ModelInfo {
+	return buildConfigModels(discoveredModelEntries(models), ownedBy, modelType, metadataChannel)
 }
 
-func discoveredModelEntries(ids []string) []config.OpenAICompatibilityModel {
-	entries := make([]config.OpenAICompatibilityModel, 0, len(ids))
-	for _, id := range ids {
-		entries = append(entries, config.OpenAICompatibilityModel{Name: id})
+func discoveredModelEntries(models []upstreammodels.Model) []config.OpenAICompatibilityModel {
+	entries := make([]config.OpenAICompatibilityModel, 0, len(models))
+	for _, model := range models {
+		entries = append(entries, config.OpenAICompatibilityModel{Name: model.ID, MaxContextLength: model.ContextLength})
 	}
 	return entries
 }

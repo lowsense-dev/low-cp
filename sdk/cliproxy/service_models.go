@@ -864,6 +864,11 @@ func buildConfiguredModelInfo(model modelEntry, ownedBy, modelType string, creat
 			info.MaxContextLength = maxContextLength
 		}
 	}
+	if info.ContextLength <= 0 {
+		if staticInfo := modelconfig.ResolveModelInfo(name, modelType, nil); staticInfo.ContextLength > 0 {
+			info.ContextLength = staticInfo.ContextLength
+		}
+	}
 	if compatModel, okCompat := any(model).(modelCompatEntry); okCompat {
 		info.IsCompat = compatModel.GetIsCompat()
 	}

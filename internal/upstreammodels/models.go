@@ -22,6 +22,12 @@ type Request struct {
 	Headers map[string]string
 }
 
+// Model is one model advertised by a provider's model-list endpoint.
+type Model struct {
+	ID            string
+	ContextLength int
+}
+
 // BuildRequest builds the provider-specific model-list request.
 func BuildRequest(ctx context.Context, body Request) (*http.Request, error) {
 	base := strings.TrimRight(strings.TrimSpace(body.BaseURL), "/")
@@ -71,8 +77,8 @@ func BuildRequest(ctx context.Context, body Request) (*http.Request, error) {
 	return req, nil
 }
 
-// Fetch performs one model-list request and parses its response.
-func Fetch(client *http.Client, req *http.Request) ([]string, error) {
+// FetchModels performs one model-list request and parses its response.
+func FetchModels(client *http.Client, req *http.Request) ([]Model, error) {
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("request failed: %w", err)
@@ -89,37 +95,88 @@ func Fetch(client *http.Client, req *http.Request) ([]string, error) {
 		}
 		return nil, fmt.Errorf("upstream returned %d: %s", resp.StatusCode, text)
 	}
-	return Parse(data), nil
+	return ParseModels(data), nil
 }
 
-// Parse reads OpenAI/Anthropic ({"data":[{"id"}]}) and Gemini
-// ({"models":[{"name":"models/x"}]}) list formats.
+// Fetch performs one model-list request and returns the model IDs.
+func Fetch(client *http.Client, req *http.Request) ([]string, error) {
+	models, err := FetchModels(client, req)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(models))
+	for i, model := range models {
+		ids[i] = model.ID
+	}
+	return ids, nil
+}
+
+// Parse returns the model IDs from an OpenAI/Anthropic ({"data":[{"id"}]})
+// or Gemini ({"models":[{"name":"models/x"}]}) list response.
 func Parse(data []byte) []string {
+	models := ParseModels(data)
+	ids := make([]string, len(models))
+	for i, model := range models {
+		ids[i] = model.ID
+	}
+	return ids
+}
+
+// ParseModels reads OpenAI/Anthropic ({"data":[{"id"}]}) and Gemini
+// ({"models":[{"name":"models/x"}]}) list responses and keeps the
+// advertised context window when the provider reports one.
+func ParseModels(data []byte) []Model {
 	seen := map[string]bool{}
-	out := []string{}
-	add := func(id string) {
+	out := []Model{}
+	add := func(id string, contextLength int) {
 		id = strings.TrimPrefix(strings.TrimSpace(id), "models/")
-		if id != "" && !seen[id] {
-			seen[id] = true
-			out = append(out, id)
+		if id == "" || seen[id] {
+			return
 		}
+		seen[id] = true
+		out = append(out, Model{ID: id, ContextLength: contextLength})
 	}
 	root := ojson.ParseBytes(data)
 	for _, field := range []string{"data", "models"} {
 		root.Get(field).ForEach(func(_, item ojson.Result) bool {
 			if item.Type == ojson.String {
-				add(item.String())
+				add(item.String(), 0)
 			} else {
-				add(firstNonEmpty(item.Get("id").String(), item.Get("name").String()))
+				add(firstNonEmpty(item.Get("id").String(), item.Get("name").String()), contextLengthOf(item))
 			}
 			return true
 		})
 	}
 	if len(out) == 0 && json.Valid(data) && root.IsArray() {
-		root.ForEach(func(_, item ojson.Result) bool { add(item.Get("id").String()); return true })
+		root.ForEach(func(_, item ojson.Result) bool {
+			add(item.Get("id").String(), contextLengthOf(item))
+			return true
+		})
 	}
-	sort.Strings(out)
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
+}
+
+// contextLengthOf returns the context window a provider advertises for one
+// model entry, across the field names used by compatible APIs.
+func contextLengthOf(item ojson.Result) int {
+	for _, field := range []string{
+		"context_length",
+		"context_window",
+		"max_context_length",
+		"max_model_len",
+		"input_token_limit",
+		"inputTokenLimit",
+		"max_input_tokens",
+	} {
+		if n := item.Get(field).Int(); n > 0 {
+			return int(n)
+		}
+	}
+	if n := item.Get("top_provider.context_length").Int(); n > 0 {
+		return int(n)
+	}
+	return 0
 }
 
 func firstNonEmpty(values ...string) string {

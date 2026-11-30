@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 )
 
 func TestBuildConfigModelsPropagatesMaxContextLength(t *testing.T) {
@@ -86,6 +87,41 @@ func TestBuildConfigModelsPropagatesMaxContextLength(t *testing.T) {
 			}
 			if model.MaxContextLength != want {
 				t.Errorf("max context length = %d, want %d", model.MaxContextLength, want)
+			}
+		})
+	}
+}
+
+func TestConfiguredModelsInheritStaticContextLength(t *testing.T) {
+	const name = "claude-haiku-4-5-20251001"
+	const want = 200000
+	if staticInfo := registry.LookupStaticModelInfo(name); staticInfo == nil || staticInfo.ContextLength != want {
+		t.Fatalf("static catalog = %+v, want context %d", staticInfo, want)
+	}
+
+	tests := []struct {
+		name string
+		got  *ModelInfo
+	}{
+		{
+			name: "claude key",
+			got:  buildClaudeConfigModels(&config.ClaudeKey{Models: []config.ClaudeModel{{Name: name}}})[0],
+		},
+		{
+			name: "openai compatibility",
+			got:  buildOpenAICompatibilityConfigModels(&config.OpenAICompatibility{Models: []config.OpenAICompatibilityModel{{Name: name}}})[0],
+		},
+	}
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			if testCase.got == nil {
+				t.Fatal("model = nil")
+			}
+			if testCase.got.ContextLength != want {
+				t.Errorf("context length = %d, want %d", testCase.got.ContextLength, want)
+			}
+			if testCase.got.MaxContextLength != 0 {
+				t.Errorf("max context length = %d, want 0", testCase.got.MaxContextLength)
 			}
 		})
 	}

@@ -133,3 +133,27 @@ func TestConfiguredProviderModelsSkipDiscovery(t *testing.T) {
 		t.Fatalf("registered models = %+v, want configured-model", models)
 	}
 }
+
+func TestEmptyProviderModelsKeepUpstreamContextLength(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"object":"list","data":[{"id":"discovered-a","context_length":64000}]}`)
+	}))
+	defer server.Close()
+
+	auth := &coreauth.Auth{ID: "discover-context-length", Provider: "codex", Attributes: map[string]string{
+		"api_key": "test-key", "base_url": server.URL + "/v1",
+	}}
+	service := &Service{cfg: &config.Config{CodexKey: []config.CodexKey{{APIKey: "test-key", BaseURL: server.URL + "/v1"}}}}
+	t.Cleanup(func() { GlobalModelRegistry().UnregisterClient(auth.ID) })
+
+	service.registerModelsForAuth(t.Context(), auth)
+
+	models := GlobalModelRegistry().GetModelsForClient(auth.ID)
+	if len(models) != 1 || models[0].ID != "discovered-a" {
+		t.Fatalf("registered models = %+v, want discovered-a", models)
+	}
+	if models[0].ContextLength != 64000 {
+		t.Fatalf("context length = %d, want 64000", models[0].ContextLength)
+	}
+}
