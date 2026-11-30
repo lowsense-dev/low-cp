@@ -168,6 +168,7 @@ func contextLengthOf(item ojson.Result) int {
 		"input_token_limit",
 		"inputTokenLimit",
 		"max_input_tokens",
+		"limit.context",
 	} {
 		if n := item.Get(field).Int(); n > 0 {
 			return int(n)

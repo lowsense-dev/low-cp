@@ -32,6 +32,11 @@ func TestParseModelsContextLength(t *testing.T) {
 			want: []Model{{ID: "openrouter-model", ContextLength: 200000}},
 		},
 		{
+			name: "opencode nested limit context",
+			raw:  `{"data":[{"id":"opencode-model","limit":{"context":262144,"output":32000}}]}`,
+			want: []Model{{ID: "opencode-model", ContextLength: 262144}},
+		},
+		{
 			name: "top level context_length wins",
 			raw:  `{"data":[{"id":"both","context_length":128000,"max_model_len":64000}]}`,
 			want: []Model{{ID: "both", ContextLength: 128000}},
