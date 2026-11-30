@@ -1691,11 +1691,63 @@ func (r *ModelRegistry) buildAvailableModelsLocked(handlerType string, now time.
 	return models, expiresAt
 }
 
-// registrationProviders returns the provider identifiers currently serving a
-// registered model, sorted for stable model-list output.
+const openAICompatibleProviderKeyPrefix = "openai-compatible-"
+
+// displayProviderName maps an internal provider key to the name clients see in
+// model lists. OpenAI-compatible providers are stored with a routing prefix.
+func displayProviderName(provider string) string {
+	provider = strings.TrimSpace(provider)
+	if strings.HasPrefix(provider, openAICompatibleProviderKeyPrefix) {
+		if trimmed := strings.TrimPrefix(provider, openAICompatibleProviderKeyPrefix); trimmed != "" {
+			return trimmed
+		}
+	}
+	return provider
+}
+
+// modelContextLength returns the context window advertised by one registration.
+// Gemini catalogs store it in InputTokenLimit instead of ContextLength.
+func modelContextLength(info *ModelInfo) int {
+	if info == nil {
+		return 0
+	}
+	if info.ContextLength > info.InputTokenLimit {
+		return info.ContextLength
+	}
+	return info.InputTokenLimit
+}
+
+// registrationProviders returns the display names of providers currently
+// serving a registered model, sorted for stable model-list output.
 func registrationProviders(registration *ModelRegistration) []string {
 	if registration == nil || len(registration.Providers) == 0 {
 		return nil
+	}
+	seen := make(map[string]struct{}, len(registration.Providers))
+	providers := make([]string, 0, len(registration.Providers))
+	for provider, count := range registration.Providers {
+		if provider == "" || count <= 0 {
+			continue
+		}
+		name := displayProviderName(provider)
+		if name == "" {
+			continue
+		}
+		if _, exists := seen[name]; exists {
+			continue
+		}
+		seen[name] = struct{}{}
+		providers = append(providers, name)
+	}
+	sort.Strings(providers)
+	return providers
+}
+
+// registrationContextLength returns the first context window reported by any
+// provider serving the model. Providers that do not report one are skipped.
+func registrationContextLength(registration *ModelRegistration) int {
+	if registration == nil {
+		return 0
 	}
 	providers := make([]string, 0, len(registration.Providers))
 	for provider, count := range registration.Providers {
@@ -1704,29 +1756,12 @@ func registrationProviders(registration *ModelRegistration) []string {
 		}
 	}
 	sort.Strings(providers)
-	return providers
-}
-
-// registrationContextLength returns the largest context window advertised by
-// any provider currently serving the model. InfoByProvider is authoritative for
-// registered providers; Info is the fallback when no provider is recorded.
-func registrationContextLength(registration *ModelRegistration) int {
-	if registration == nil {
-		return 0
-	}
-	best := 0
-	for _, info := range registration.InfoByProvider {
-		if info != nil && info.ContextLength > best {
-			best = info.ContextLength
+	for _, provider := range providers {
+		if length := modelContextLength(registration.InfoByProvider[provider]); length > 0 {
+			return length
 		}
 	}
-	if best > 0 {
-		return best
-	}
-	if registration.Info != nil {
-		return registration.Info.ContextLength
-	}
-	return 0
+	return modelContextLength(registration.Info)
 }
 
 func cloneModelMaps(models []map[string]any) []map[string]any {
@@ -2046,8 +2081,8 @@ func (r *ModelRegistry) convertModelToMap(model *ModelInfo, handlerType string) 
 		if model.Description != "" {
 			result["description"] = model.Description
 		}
-		if model.ContextLength > 0 {
-			result["context_length"] = model.ContextLength
+		if contextLength := modelContextLength(model); contextLength > 0 {
+			result["context_length"] = contextLength
 		}
 		if model.MaxContextLength > 0 {
 			result["max_context_length"] = model.MaxContextLength
@@ -2075,7 +2110,7 @@ func (r *ModelRegistry) convertModelToMap(model *ModelInfo, handlerType string) 
 		} else {
 			result["display_name"] = model.ID
 		}
-		maxInput := model.ContextLength
+		maxInput := modelContextLength(model)
 		if maxInput <= 0 {
 			maxInput = DefaultClaudeMaxInputTokens
 		}

@@ -1477,7 +1477,7 @@ func decodeHomeModels(raw []byte) ([]homeModelEntry, error) {
 				if out[index].description == "" && description != "" {
 					out[index].description = description
 				}
-				if contextLength > out[index].contextLength {
+				if out[index].contextLength <= 0 && contextLength > 0 {
 					out[index].contextLength = contextLength
 				}
 				if out[index].maxContextLength <= 0 && maxContextLength > 0 {

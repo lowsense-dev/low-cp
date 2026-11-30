@@ -94,6 +94,7 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 		if entry := resolveConfigGeminiKeyForConfig(cfg, a); entry != nil {
 			if len(entry.Models) > 0 {
 				models = buildGeminiConfigModels(entry)
+				models = enrichConfiguredModelContexts(ctx, "gemini", a, models)
 			} else {
 				models = s.upstreamModelsOrFallback(ctx, "gemini", a, models, "google", "gemini", "gemini")
 			}
@@ -107,6 +108,7 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 		if entry := resolveConfigInteractionsKeyForConfig(cfg, a); entry != nil {
 			if len(entry.Models) > 0 {
 				models = buildGeminiConfigModels(entry)
+				models = enrichConfiguredModelContexts(ctx, "interactions", a, models)
 			} else {
 				models = s.upstreamModelsOrFallback(ctx, "interactions", a, models, "google", "gemini", "gemini")
 			}
@@ -154,6 +156,7 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 		if entry := resolveConfigClaudeKeyForConfig(cfg, a); entry != nil {
 			if len(entry.Models) > 0 {
 				models = buildClaudeConfigModels(entry)
+				models = enrichConfiguredModelContexts(ctx, "claude", a, models)
 			} else {
 				models = s.upstreamModelsOrFallback(ctx, "claude", a, models, "anthropic", "claude", "claude")
 			}
@@ -168,6 +171,8 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 				models = buildCodexConfigModels(entry)
 				if len(entry.Models) == 0 {
 					models = s.upstreamModelsOrFallback(ctx, "codex", a, models, "openai", "openai", "codex")
+				} else {
+					models = enrichConfiguredModelContexts(ctx, "codex", a, models)
 				}
 				excluded = entry.ExcludedModels
 			}
@@ -200,6 +205,7 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 		if entry := resolveConfigXAIKeyForConfig(cfg, a); entry != nil {
 			if len(entry.Models) > 0 {
 				models = buildXAIConfigModels(entry)
+				models = enrichConfiguredModelContexts(ctx, "xai", a, models)
 			} else {
 				models = s.upstreamModelsOrFallback(ctx, "xai", a, models, "xai", "xai", "xai")
 			}
@@ -272,6 +278,8 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 				}
 				if len(compat.Models) == 0 && len(s.pluginModelsForProvider(providerKey)) == 0 {
 					ms = s.upstreamOpenAICompatibilityModels(ctx, a, compat.Name)
+				} else if len(compat.Models) > 0 {
+					ms = enrichConfiguredModelContexts(ctx, "openai-compatibility", a, ms)
 				}
 				if len(ms) > 0 {
 					ms = s.appendPluginModels(providerKey, ms, nil)
@@ -298,6 +306,8 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 					ms := cached.models
 					if cached.discover && len(s.pluginModelsForProvider(providerKey)) == 0 {
 						ms = s.upstreamOpenAICompatibilityModels(ctx, a, compatDisplayName)
+					} else if !cached.discover {
+						ms = enrichConfiguredModelContexts(ctx, "openai-compatibility", a, ms)
 					}
 					if len(ms) > 0 {
 						ms = s.appendPluginModels(providerKey, ms, nil)

@@ -19,7 +19,7 @@ func TestHomeModelsExposeContextLengthAndProviders(t *testing.T) {
 
 	previousHome := home.Current()
 	home.SetCurrent(newHomeCatalogClient(t, `{
-		"openai": [{"id": "home-model", "context_length": 262144}, {"id": "home-model-no-context"}],
+		"openai": [{"id": "home-model"}, {"id": "home-model-no-context"}],
 		"zeta": [{"id": "home-model", "context_length": 524288}]
 	}`))
 	t.Cleanup(func() { home.SetCurrent(previousHome) })

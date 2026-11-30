@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"sort"
+	"strconv"
+	"sync"
 	"testing"
 
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
@@ -118,7 +120,7 @@ func TestConfiguredProviderModelsSkipDiscovery(t *testing.T) {
 		"api_key": "test-key", "base_url": server.URL + "/v1", "compat_name": "custom", "config_index": "0",
 	}}
 	service := &Service{cfg: &config.Config{OpenAICompatibility: []config.OpenAICompatibility{{
-		Name: "custom", BaseURL: server.URL + "/v1", Models: []config.OpenAICompatibilityModel{{Name: "configured-model"}},
+		Name: "custom", BaseURL: server.URL + "/v1", Models: []config.OpenAICompatibilityModel{{Name: "configured-model", MaxContextLength: 1048576}},
 		APIKeyEntries: []config.OpenAICompatibilityAPIKey{{APIKey: "test-key"}},
 	}}}}
 	t.Cleanup(func() { GlobalModelRegistry().UnregisterClient(auth.ID) })
@@ -155,5 +157,77 @@ func TestEmptyProviderModelsKeepUpstreamContextLength(t *testing.T) {
 	}
 	if models[0].ContextLength != 64000 {
 		t.Fatalf("context length = %d, want 64000", models[0].ContextLength)
+	}
+}
+
+func TestConfiguredProviderModelsEnrichContextFromUpstream(t *testing.T) {
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"object":"list","data":[{"id":"configured-model","context_window":1048576},{"id":"unlisted-model"}]}`)
+	}))
+	defer server.Close()
+
+	auth := &coreauth.Auth{ID: "configured-context", Provider: "openai-compatibility", Attributes: map[string]string{
+		"api_key": "test-key", "base_url": server.URL + "/v1", "compat_name": "custom", "config_index": "0",
+	}}
+	service := &Service{cfg: &config.Config{OpenAICompatibility: []config.OpenAICompatibility{{
+		Name: "custom", BaseURL: server.URL + "/v1", Models: []config.OpenAICompatibilityModel{{Name: "configured-model", Alias: "configured-alias"}},
+		APIKeyEntries: []config.OpenAICompatibilityAPIKey{{APIKey: "test-key"}},
+	}}}}
+	t.Cleanup(func() { GlobalModelRegistry().UnregisterClient(auth.ID) })
+
+	service.registerModelsForAuth(t.Context(), auth)
+
+	models := GlobalModelRegistry().GetModelsForClient(auth.ID)
+	if len(models) != 1 || models[0].ID != "configured-alias" {
+		t.Fatalf("registered models = %+v, want only configured-alias", models)
+	}
+	if models[0].ContextLength != 1048576 {
+		t.Fatalf("context length = %d, want 1048576", models[0].ContextLength)
+	}
+	if requests != 1 {
+		t.Fatalf("upstream model requests = %d, want 1", requests)
+	}
+}
+
+func TestCachedConfiguredModelsEnrichContextConcurrently(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"object":"list","data":[{"id":"configured-model","context_window":1048576}]}`)
+	}))
+	defer server.Close()
+
+	cfg := &config.Config{OpenAICompatibility: []config.OpenAICompatibility{{
+		Name: "custom", BaseURL: server.URL + "/v1", Models: []config.OpenAICompatibilityModel{{Name: "configured-model", Alias: "configured-alias"}},
+		APIKeyEntries: []config.OpenAICompatibilityAPIKey{{APIKey: "test-key"}},
+	}}}
+	service := &Service{cfg: cfg}
+	cache := newOpenAICompatibilityRegistrationCacheForConfig(cfg)
+	auths := make([]*coreauth.Auth, 0, 4)
+	for i := range 4 {
+		auth := &coreauth.Auth{ID: "cached-context-" + strconv.Itoa(i), Provider: "openai-compatibility", Attributes: map[string]string{
+			"api_key": "test-key", "base_url": server.URL + "/v1", "compat_name": "custom", "config_index": "0",
+		}}
+		auths = append(auths, auth)
+		t.Cleanup(func() { GlobalModelRegistry().UnregisterClient(auth.ID) })
+	}
+
+	var wg sync.WaitGroup
+	for _, auth := range auths {
+		wg.Add(1)
+		go func(auth *coreauth.Auth) {
+			defer wg.Done()
+			service.registerModelsForAuthWithCache(t.Context(), auth, cache)
+		}(auth)
+	}
+	wg.Wait()
+
+	for _, auth := range auths {
+		models := GlobalModelRegistry().GetModelsForClient(auth.ID)
+		if len(models) != 1 || models[0].ID != "configured-alias" || models[0].ContextLength != 1048576 {
+			t.Fatalf("registered models for %s = %+v, want configured-alias with context 1048576", auth.ID, models)
+		}
 	}
 }

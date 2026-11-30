@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/thinking"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/upstreammodels"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/config"
@@ -34,6 +35,66 @@ func upstreamModelList(ctx context.Context, family string, auth *coreauth.Auth) 
 		return nil, err
 	}
 	return upstreammodels.FetchModels(http.DefaultClient, req)
+}
+
+// enrichConfiguredModelContexts fills missing context windows from the
+// provider's model list. Configured lists skip discovery, but their entries can
+// still borrow limits advertised by the same upstream.
+func enrichConfiguredModelContexts(ctx context.Context, family string, auth *coreauth.Auth, models []*ModelInfo) []*ModelInfo {
+	if len(models) == 0 {
+		return models
+	}
+	missing := false
+	for _, model := range models {
+		if model != nil && !modelContextKnown(model) {
+			missing = true
+			break
+		}
+	}
+	if !missing {
+		return models
+	}
+	discovered, err := upstreamModelList(ctx, family, auth)
+	if err != nil || len(discovered) == 0 {
+		return models
+	}
+	lengths := make(map[string]int, len(discovered))
+	for _, item := range discovered {
+		if item.ContextLength > 0 {
+			lengths[item.ID] = item.ContextLength
+		}
+	}
+	out := make([]*ModelInfo, len(models))
+	copy(out, models)
+	enriched := false
+	for i, model := range models {
+		if model == nil || modelContextKnown(model) {
+			continue
+		}
+		upstreamName := strings.TrimSpace(model.MetadataModelID)
+		if upstreamName == "" {
+			upstreamName = strings.TrimSpace(model.ID)
+		}
+		if parsed := thinking.ParseSuffix(upstreamName); parsed.ModelName != "" {
+			upstreamName = parsed.ModelName
+		}
+		length := lengths[upstreamName]
+		if length <= 0 {
+			continue
+		}
+		clone := *model
+		clone.ContextLength = length
+		out[i] = &clone
+		enriched = true
+	}
+	if !enriched {
+		return models
+	}
+	return out
+}
+
+func modelContextKnown(model *ModelInfo) bool {
+	return model != nil && (model.ContextLength > 0 || model.InputTokenLimit > 0)
 }
 
 func upstreamModelHeaders(attrs map[string]string) map[string]string {

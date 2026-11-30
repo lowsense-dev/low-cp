@@ -17,12 +17,12 @@ func TestOpenAIModelsExposeContextLengthAndProviders(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	modelRegistry := registry.GetGlobalRegistry()
 	clientIDs := []string{"openai-models-providers-a", "openai-models-providers-b"}
-	modelRegistry.RegisterClient(clientIDs[0], "provider-a", []*registry.ModelInfo{
-		{ID: "context-model", Object: "model", OwnedBy: "provider-a", ContextLength: 131072},
+	modelRegistry.RegisterClient(clientIDs[0], "openai-compatible-provider-a", []*registry.ModelInfo{
+		{ID: "context-model", Object: "model", OwnedBy: "provider-a"},
 		{ID: "no-context-model", Object: "model", OwnedBy: "provider-a"},
 	})
-	modelRegistry.RegisterClient(clientIDs[1], "provider-b", []*registry.ModelInfo{
-		{ID: "context-model", Object: "model", OwnedBy: "provider-b"},
+	modelRegistry.RegisterClient(clientIDs[1], "openai-compatible-provider-b", []*registry.ModelInfo{
+		{ID: "context-model", Object: "model", OwnedBy: "provider-b", InputTokenLimit: 65536},
 	})
 	t.Cleanup(func() {
 		for _, clientID := range clientIDs {
@@ -58,8 +58,8 @@ func TestOpenAIModelsExposeContextLengthAndProviders(t *testing.T) {
 	}
 
 	shared := got["context-model"]
-	if shared.contextLength == nil || *shared.contextLength != 131072 {
-		t.Fatalf("context-model context_length = %v, want 131072; body=%s", shared.contextLength, recorder.Body.String())
+	if shared.contextLength == nil || *shared.contextLength != 65536 {
+		t.Fatalf("context-model context_length = %v, want 65536; body=%s", shared.contextLength, recorder.Body.String())
 	}
 	if want := []string{"provider-a", "provider-b"}; !slices.Equal(shared.providers, want) {
 		t.Fatalf("context-model providers = %v, want %v; body=%s", shared.providers, want, recorder.Body.String())

@@ -168,12 +168,12 @@ func TestGetAvailableModelsInvalidatesCacheOnRegistryChanges(t *testing.T) {
 
 func TestGetAvailableModelsOpenAIIncludesProvidersAndDetectedContext(t *testing.T) {
 	r := newTestModelRegistry()
-	r.RegisterClient("provider-a-key", "provider-a", []*ModelInfo{
-		{ID: "shared-model", OwnedBy: "provider-a", ContextLength: 128000},
+	r.RegisterClient("provider-a-key", "openai-compatible-provider-a", []*ModelInfo{
+		{ID: "shared-model", OwnedBy: "provider-a"},
 	})
-	r.RegisterClient("provider-b-key", "provider-b", []*ModelInfo{
-		{ID: "shared-model", OwnedBy: "provider-b"},
-		{ID: "alias-model", OwnedBy: "provider-b", ContextLength: 64000},
+	r.RegisterClient("provider-b-key", "openai-compatible-provider-b", []*ModelInfo{
+		{ID: "shared-model", OwnedBy: "provider-b", InputTokenLimit: 64000},
+		{ID: "alias-model", OwnedBy: "provider-b", InputTokenLimit: 64000},
 	})
 
 	byID := make(map[string]map[string]any)
@@ -186,11 +186,14 @@ func TestGetAvailableModelsOpenAIIncludesProvidersAndDetectedContext(t *testing.
 	if !ok {
 		t.Fatalf("expected shared-model in model list, got %v", byID)
 	}
-	if got, want := shared["context_length"], 128000; got != want {
+	if got, want := shared["context_length"], 64000; got != want {
 		t.Fatalf("shared-model context_length = %v, want %v", got, want)
 	}
 	if got, want := shared["providers"], []string{"provider-a", "provider-b"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("shared-model providers = %v, want %v", got, want)
+	}
+	if _, exists := shared["provider_context_lengths"]; exists {
+		t.Fatalf("shared-model should not expose provider_context_lengths")
 	}
 
 	alias, ok := byID["alias-model"]
