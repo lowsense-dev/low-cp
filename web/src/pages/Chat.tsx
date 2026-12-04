@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MessageSquare, Plus, Send, Square } from "lucide-react";
-import { streamChat, type ChatMessage } from "../lib/api";
+import { Check, ChevronDown, MessageSquare, Plus, Send, Square } from "lucide-react";
+import { streamChat, type AvailableModel, type ChatMessage } from "../lib/api";
 import { useI18n } from "../lib/i18n";
+import { cn } from "../lib/util";
 import { useAvailableModels } from "../lib/queries";
 import { Button, Card, CopyButton, Empty, ErrorBox, Input, PageHeader, Spinner, Textarea, useNotify } from "../components/ui";
 
@@ -34,11 +35,6 @@ export function Chat() {
   const [busy, setBusy] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const list = useRef<HTMLDivElement | null>(null);
-
-  // Select the first available model until the user picks one.
-  useEffect(() => {
-    if (!model && models.length > 0) setModel(models[0].id);
-  }, [model, models]);
 
   useEffect(() => {
     const el = list.current;
@@ -115,22 +111,7 @@ export function Chat() {
           <label htmlFor="chat-model" className="text-xs font-medium text-muted">
             {t("chat.model")}
           </label>
-          <Input
-            id="chat-model"
-            list="chat-model-options"
-            value={model}
-            onChange={(e) => pickModel(e.target.value)}
-            placeholder={t("chat.modelPlaceholder")}
-            className="h-8 w-64 text-xs"
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <datalist id="chat-model-options">
-            {models.map((m) => (
-              <option key={m.id} value={m.id} label={m.owned_by} />
-            ))}
-          </datalist>
-          {modelsQuery.isLoading ? <Spinner /> : models.length === 0 ? <span className="text-2xs text-faint">{t("chat.noModels")}</span> : null}
+          <ModelField value={model} onChange={pickModel} models={models} loading={modelsQuery.isLoading} />
           <Input
             value={system}
             onChange={(e) => setSystem(e.target.value)}
@@ -214,6 +195,165 @@ function Bubble({ msg, streaming }: { msg: Msg; streaming: boolean }) {
         <span className="text-sm text-faint">…</span>
       ) : null}
       {msg.error && <ErrorBox error={msg.error} />}
+    </div>
+  );
+}
+
+/** Editable model combobox: a real grouped list, free-text IDs, no snap-back on clear. */
+function ModelField({ value, onChange, models, loading }: { value: string; onChange: (next: string) => void; models: AvailableModel[]; loading: boolean }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState("");
+  const [active, setActive] = useState(-1);
+  const root = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+
+  // Refresh the visible list while keeping the groups the server reports.
+  const groups = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    const map = new Map<string, AvailableModel[]>();
+    for (const m of models) {
+      if (q && !m.id.toLowerCase().includes(q) && !(m.owned_by ?? "").toLowerCase().includes(q)) continue;
+      const owner = m.owned_by || "—";
+      const list = map.get(owner);
+      if (list) list.push(m);
+      else map.set(owner, [m]);
+    }
+    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [filter, models]);
+  const flat = useMemo(() => groups.flatMap(([, list]) => list), [groups]);
+  const indexOf = useMemo(() => new Map(flat.map((m, i) => [m.id, i])), [flat]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  useEffect(() => {
+    if (active < 0) return;
+    box.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [active]);
+
+  const show = () => {
+    setFilter("");
+    setActive(-1);
+    setOpen(true);
+  };
+
+  const choose = (id: string) => {
+    onChange(id);
+    setFilter("");
+    setActive(-1);
+    setOpen(false);
+    input.current?.focus();
+  };
+
+  return (
+    <div ref={root} className="relative w-64">
+      <Input
+        ref={input}
+        id="chat-model"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls="chat-model-list"
+        aria-autocomplete="list"
+        aria-activedescendant={open && active >= 0 ? `chat-model-option-${active}` : undefined}
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setFilter(e.target.value);
+          setActive(-1);
+          setOpen(true);
+        }}
+        onFocus={() => {
+          if (!open) show();
+        }}
+        onClick={() => {
+          if (!open) show();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            if (!open) {
+              setOpen(true);
+              setActive(0);
+            } else if (flat.length > 0) {
+              const step = e.key === "ArrowDown" ? 1 : -1;
+              setActive((i) => (i < 0 ? 0 : (i + step + flat.length) % flat.length));
+            }
+          } else if (e.key === "Enter") {
+            if (open && active >= 0 && flat[active]) {
+              e.preventDefault();
+              choose(flat[active].id);
+            } else {
+              setOpen(false);
+            }
+          } else if (e.key === "Escape") {
+            setOpen(false);
+          } else if (e.key === "Tab") {
+            setOpen(false);
+          }
+        }}
+        placeholder={t("chat.modelPlaceholder")}
+        className="h-8 pr-8 text-xs"
+        autoComplete="off"
+        spellCheck={false}
+      />
+      <button
+        type="button"
+        aria-label={t("chat.model")}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => (open ? setOpen(false) : show())}
+        className="press absolute top-1/2 right-1 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg"
+      >
+        <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
+      </button>
+
+      {open && (
+        <div ref={box} id="chat-model-list" role="listbox" aria-label={t("chat.model")} className="absolute top-full left-0 z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-lg bg-surface p-1 shadow-panel">
+          {loading ? (
+            <div className="flex justify-center py-4">
+              <Spinner />
+            </div>
+          ) : flat.length === 0 ? (
+            <p className="px-2 py-3 text-center text-xs text-faint">{models.length ? t("chat.noMatches") : t("chat.noModels")}</p>
+          ) : (
+            groups.map(([owner, list]) => (
+              <div key={owner}>
+                <div className="sticky top-0 bg-surface px-2 py-1 text-2xs font-medium text-faint">{owner}</div>
+                {list.map((m) => {
+                  const idx = indexOf.get(m.id) ?? -1;
+                  const selected = m.id === value;
+                  return (
+                    <button
+                      key={m.id}
+                      id={`chat-model-option-${idx}`}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      data-active={active === idx}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => choose(m.id)}
+                      className={cn(
+                        "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm",
+                        active === idx ? "bg-surface-2" : selected ? "bg-accent-soft text-accent" : "",
+                      )}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{m.id}</span>
+                      {selected && <Check className="size-3.5 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            ))
+          )}
+        </div>
+      )}
     </div>
   );
 }

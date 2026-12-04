@@ -365,6 +365,7 @@ const ru = {
   "chat.empty": "Напишите сообщение, чтобы проверить модель",
   "chat.noModel": "Выберите модель",
   "chat.noModels": "Моделей нет: добавьте аккаунт или провайдера",
+  "chat.noMatches": "Ничего не найдено",
 
   "settings.title": "Конфиг",
   "settings.subtitle": "Полный config.yaml. Сохраняется атомарно и применяется без перезапуска (кроме server.*).",
@@ -739,6 +740,7 @@ const en: Dict = {
   "chat.empty": "Write a message to test a model",
   "chat.noModel": "Pick a model",
   "chat.noModels": "No models: add an account or a provider",
+  "chat.noMatches": "No matches",
 
   "settings.title": "Config",
   "settings.subtitle": "The full config.yaml. Saved atomically and applied without restart (except server.*).",
