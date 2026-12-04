@@ -4,52 +4,74 @@
 
 /* Semantic tokens; components only use these, never raw palette colors. */
 :root {
-  --bg: #f7f7f8;
-  --surface: #ffffff;
-  --surface-2: #f2f2f4;
-  --border: #e4e4e8;
-  --border-strong: #d0d0d6;
-  --text: #17171c;
-  --muted: #6b6b76;
-  --faint: #9a9aa4;
-  --accent: #5b5bd6;
-  --accent-hover: #4d4dc4;
-  --accent-soft: #ededfc;
+  --bg: #f5f4ef;
+  --surface: #fcfbf7;
+  --surface-2: #eeece5;
+  --border: #e0ded5;
+  --border-strong: #cbc8bd;
+  --text: #1c1b17;
+  --muted: #5f5e57;
+  --faint: #706e64;
+  --accent: #0f766e;
+  --accent-hover: #0b5f58;
+  --accent-soft: #e3f1ed;
   --accent-text: #ffffff;
-  --ok: #18794e;
-  --ok-soft: #e6f6eb;
-  --warn: #a35200;
-  --warn-soft: #fff1de;
-  --err: #cd2b31;
-  --err-soft: #fdecec;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.06);
-  /* Chart series: categorical slots 1-2, validated for CVD/contrast on both surfaces. */
-  --series-1: #2a78d6;
-  --series-2: #eb6834;
+  --on-accent: #ffffff;
+  --knob: #fcfbf7;
+  --overlay: rgb(28 27 23 / 0.45);
+  --ok: #177245;
+  --ok-soft: #e5f4ea;
+  --warn: #9a5b00;
+  --warn-soft: #fbefdc;
+  --err: #c0392f;
+  --err-soft: #fbe9e7;
+  --shadow: 0 1px 2px rgb(28 27 23 / 0.06), 0 12px 32px rgb(28 27 23 / 0.12);
+  /* Chart series: teal and burnt orange, checked for contrast on both surfaces. */
+  --series-1: #0f766e;
+  --series-2: #c2610c;
 }
 
 [data-theme="dark"] {
-  --bg: #0d0d10;
-  --surface: #151519;
-  --surface-2: #1c1c21;
-  --border: #26262d;
-  --border-strong: #34343c;
-  --text: #ededf0;
-  --muted: #9b9ba6;
-  --faint: #6c6c76;
-  --accent: #7c7cf0;
-  --accent-hover: #8e8ef5;
-  --accent-soft: #23234a;
-  --accent-text: #0d0d10;
-  --ok: #3dd68c;
-  --ok-soft: #10261b;
-  --warn: #f5a524;
-  --warn-soft: #2a1f0c;
-  --err: #ff6369;
-  --err-soft: #2e1415;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.45);
-  --series-1: #3987e5;
-  --series-2: #d95926;
+  --bg: #111310;
+  --surface: #191b17;
+  --surface-2: #22241f;
+  --border: #2c2f28;
+  --border-strong: #3d4037;
+  --text: #eaeae2;
+  --muted: #a5a59a;
+  --faint: #8b8b80;
+  --accent: #4fd1bd;
+  --accent-hover: #6fdfcd;
+  --accent-soft: #12312c;
+  --accent-text: #06211d;
+  --on-accent: #06211d;
+  --knob: #eaeae2;
+  --overlay: rgb(0 0 0 / 0.62);
+  --ok: #55d08c;
+  --ok-soft: #12281c;
+  --warn: #e5a83f;
+  --warn-soft: #2a2110;
+  --err: #f2857a;
+  --err-soft: #2e1815;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.45), 0 16px 40px rgb(0 0 0 / 0.5);
+  --series-1: #3fb3a3;
+  --series-2: #e08a3c;
+}
+
+@theme {
+  /* A compact console scale: 11 / 12 / 13 / 14 / 16 / 22. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.0625rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.375rem;
+  --text-lg: 1rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.75rem;
 }
 
 @theme inline {
@@ -65,6 +87,9 @@
   --color-accent-hover: var(--accent-hover);
   --color-accent-soft: var(--accent-soft);
   --color-accent-fg: var(--accent-text);
+  --color-on-accent: var(--on-accent);
+  --color-knob: var(--knob);
+  --color-overlay: var(--overlay);
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);
   --color-warn: var(--warn);
@@ -72,8 +97,8 @@
   --color-err: var(--err);
   --color-err-soft: var(--err-soft);
   --shadow-panel: var(--shadow);
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
 }
 
 html,
@@ -86,8 +111,12 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 14px;
-  -webkit-font-smoothing: antialiased;
+  font-size: 0.875rem;
+  font-feature-settings: "cv05", "cv11";
+}
+
+input[type="checkbox"] {
+  accent-color: var(--accent);
 }
 
 ::selection {
@@ -99,25 +128,79 @@ body {
   outline-offset: 2px;
 }
 
+/* Form controls draw their own accent border and ring. */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
 }
 
-@keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+/* Native select chevron lives in the design system, not in a utility class. */
+.select-chevron {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23706e64' stroke-width='1.75'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.5rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+}
+
+.config-editor {
+  height: 70vh;
+}
+
+.log-view {
+  height: 60vh;
+}
+
+.chat-frame {
+  height: calc(100dvh - 13.5rem);
+  min-height: 24rem;
+}
+
+/* Toast stack stays inside the viewport on phones. */
+.toast-stack {
+  width: min(380px, calc(100vw - 2rem));
 }
 
 @keyframes pop-in {
-  from { opacity: 0; transform: translateY(6px) scale(0.98); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-.animate-fade-in { animation: fade-in 120ms ease-out; }
-.animate-pop-in { animation: pop-in 160ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+.animate-pop-in {
+  animation: pop-in 140ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-in,
-  .animate-pop-in { animation: none; }
+  .animate-pop-in {
+    animation: none;
+  }
+}
+
+/* Press feedback: every button answers a press with the same 0.96 scale. */
+.press {
+  transition: transform 120ms ease-out, background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, opacity 120ms ease-out;
+}
+
+.press:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press {
+    transition: none;
+  }
+  .press:active:not(:disabled) {
+    transform: none;
+  }
 }

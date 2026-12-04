@@ -6,7 +6,8 @@ import { IconButton } from "./ui";
 
 export type MenuItem = { label: string; icon: ReactNode; onClick: () => void; danger?: boolean; hidden?: boolean };
 
-const MENU_WIDTH = 208;
+const MENU_WIDTH = 224;
+const ITEM_HEIGHT = 32;
 
 /** Row action menu rendered in a portal so table scroll containers cannot clip it. */
 export function RowMenu({ items }: { items: MenuItem[] }) {
@@ -19,7 +20,7 @@ export function RowMenu({ items }: { items: MenuItem[] }) {
   useLayoutEffect(() => {
     if (!open || !button.current) return;
     const rect = button.current.getBoundingClientRect();
-    const height = visible.length * 34 + 8;
+    const height = visible.length * ITEM_HEIGHT + 8;
     // Open upwards when the menu would run past the bottom of the viewport.
     const up = rect.bottom + height + 8 > window.innerHeight && rect.top > height;
     setPos({ top: up ? rect.top - height - 4 : rect.bottom + 4, left: Math.max(8, rect.right - MENU_WIDTH), up });
@@ -52,7 +53,7 @@ export function RowMenu({ items }: { items: MenuItem[] }) {
       {open &&
         pos &&
         createPortal(
-          <div ref={menu} role="menu" style={{ top: pos.top, left: pos.left, width: MENU_WIDTH }} className="animate-pop-in fixed z-50 rounded-xl border border-line bg-surface p-1 shadow-panel">
+          <div ref={menu} role="menu" style={{ top: pos.top, left: pos.left, width: MENU_WIDTH }} className="fixed z-50 rounded-lg bg-surface p-1 shadow-panel">
             {visible.map((item) => (
               <button
                 key={item.label}
@@ -61,7 +62,7 @@ export function RowMenu({ items }: { items: MenuItem[] }) {
                   setOpen(false);
                   item.onClick();
                 }}
-                className={cn("flex h-[34px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm [&_svg]:size-4", item.danger ? "text-err hover:bg-err-soft" : "hover:bg-surface-2")}
+                className={cn("press flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-sm [&_svg]:size-4", item.danger ? "text-err hover:bg-err-soft" : "hover:bg-surface-2")}
               >
                 {item.icon}
                 {item.label}

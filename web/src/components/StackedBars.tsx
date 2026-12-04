@@ -34,14 +34,14 @@ export function StackedBars({ data, series, lang, formatTime, height = 180, empt
       <div className="mb-3 flex flex-wrap items-center gap-4 text-xs text-muted">
         {series.map((s) => (
           <span key={s.key} className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-[3px]" style={{ background: s.color }} />
+            <span className="size-2.5 rounded-sm" style={{ background: s.color }} />
             {s.label}
           </span>
         ))}
       </div>
       <div className="flex gap-2">
         {/* Y axis labels */}
-        <div className="relative w-10 shrink-0 text-right text-[10px] text-faint tabular-nums" style={{ height }}>
+        <div className="relative w-10 shrink-0 text-right text-2xs text-faint" style={{ height }}>
           {ticks.map((tick) => (
             <span key={tick} className="absolute right-0 -translate-y-1/2" style={{ top: height - (tick / top) * height }}>
               {formatCompact(tick, lang)}
@@ -55,12 +55,12 @@ export function StackedBars({ data, series, lang, formatTime, height = 180, empt
           {empty ? (
             <div className="absolute inset-0 flex items-center justify-center text-sm text-faint">{emptyLabel}</div>
           ) : (
-            <div className="absolute inset-0 flex items-end gap-[3px]">
+            <div className="absolute inset-0 flex items-end gap-1">
               {data.map((d, i) => (
                 <div key={d.t} className="relative flex h-full flex-1 items-end" onMouseEnter={() => setHover(i)}>
                   {/* Wider invisible hit target than the mark itself */}
                   <div className={hover === i ? "absolute inset-0 rounded-md bg-surface-2/70" : "absolute inset-0"} />
-                  <div className="relative flex w-full flex-col-reverse gap-[2px]">
+                  <div className="relative flex w-full flex-col-reverse gap-0.5">
                     {series.map((s, si) => {
                       const v = d.values[s.key] ?? 0;
                       if (!v) return null;
@@ -74,7 +74,7 @@ export function StackedBars({ data, series, lang, formatTime, height = 180, empt
           )}
           {hover != null && !empty && (
             <div
-              className="pointer-events-none absolute top-0 z-10 min-w-36 rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-panel"
+              className="pointer-events-none absolute top-0 z-10 min-w-36 rounded-lg bg-surface px-3 py-2 text-xs shadow-panel"
               style={hover < data.length / 2 ? { left: `${((hover + 1) / data.length) * 100}%`, marginLeft: 8 } : { right: `${((data.length - hover) / data.length) * 100}%`, marginRight: 8 }}
             >
               <div className="mb-1 font-medium">{formatTime(data[hover].t)}</div>
@@ -84,14 +84,14 @@ export function StackedBars({ data, series, lang, formatTime, height = 180, empt
                     <span className="size-2 rounded-sm" style={{ background: s.color }} />
                     {s.label}
                   </span>
-                  <span className="tabular-nums">{(data[hover].values[s.key] ?? 0).toLocaleString(lang)}</span>
+                  <span>{(data[hover].values[s.key] ?? 0).toLocaleString(lang)}</span>
                 </div>
               ))}
             </div>
           )}
         </div>
       </div>
-      <div className="mt-1.5 ml-12 flex text-[10px] text-faint">
+      <div className="mt-1.5 ml-12 flex text-2xs text-faint">
         {data.map((d, i) => (
           <span key={d.t} className="flex-1 truncate text-center">
             {i % labelEvery === 0 ? formatTime(d.t) : ""}

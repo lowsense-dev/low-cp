@@ -17,6 +17,7 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/api/handlers/management"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/pluginhost"
+	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
 )
 
@@ -285,5 +286,43 @@ func TestManagementV8PluginsExposesRuntimePriorityOnlyOnV8(t *testing.T) {
 	}
 	if p := v0Entries["configured-only"].Get("priority"); p.Exists() {
 		t.Fatalf("deprecated v0 configured-only exposed priority = %s", p.Raw)
+	}
+}
+
+func TestManagementV8ChatRelaysOpenAIPipeline(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("port: 8317\nremote-management: {secret-key: test-password}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := management.NewHandler(cfg, path, nil)
+	h.SetLocalPassword("test-password")
+	s := &Server{cfg: cfg, engine: gin.New(), mgmt: h, handlers: handlers.NewBaseAPIHandlers(effectiveSDKConfig(cfg), nil)}
+	s.managementRoutesEnabled.Store(true)
+	s.registerManagementRoutes()
+
+	const body = `{"model":"lowcp-chat-unregistered-model","messages":[{"role":"user","content":"ping"}]}`
+	post := func(authorized bool) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, "/v8/management/lowcp/chat", strings.NewReader(body))
+		req.RemoteAddr = "127.0.0.1:1234"
+		req.Header.Set("Content-Type", "application/json")
+		if authorized {
+			req.Header.Set("Authorization", "Bearer test-password")
+		}
+		recorder := httptest.NewRecorder()
+		s.engine.ServeHTTP(recorder, req)
+		return recorder
+	}
+
+	if got := post(false); got.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated chat: status=%d body=%s", got.Code, got.Body.String())
+	}
+	got := post(true)
+	if got.Code != http.StatusBadRequest || !strings.Contains(got.Body.String(), "model_not_found") {
+		t.Fatalf("authenticated chat: status=%d body=%s", got.Code, got.Body.String())
 	}
 }

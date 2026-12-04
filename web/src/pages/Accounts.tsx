@@ -6,7 +6,7 @@ import { useI18n, type TKey } from "../lib/i18n";
 import { qk, useCredentials } from "../lib/queries";
 import { OAUTH_PROVIDERS, providerColor, providerName } from "../lib/providers";
 import { cn, downloadBlob, relativeTime } from "../lib/util";
-import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Input, Modal, PageHeader, Select, Skeleton, Spinner, Switch, Textarea, useConfirm, useNotify } from "../components/ui";
+import { Badge, Button, Checkbox, Empty, ErrorBox, Field, Input, Modal, PageHeader, Select, Skeleton, Spinner, Switch, Textarea, useConfirm, useNotify } from "../components/ui";
 import { RowMenu } from "../components/RowMenu";
 import { QuotaCell, supportsQuota, useQuotaCheck } from "../components/Quota";
 import { ProviderPrefixesModal } from "../components/ProviderPrefixes";
@@ -164,7 +164,7 @@ export function Accounts() {
       </div>
 
       {someSelected && (
-        <div className="animate-fade-in mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-accent/30 bg-accent-soft px-3 py-2">
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-accent-soft px-3 py-2">
           <span className="mr-2 text-sm font-medium text-accent">{t("common.selected", { n: selected.size })}</span>
           <Button size="sm" onClick={() => setDisabled.mutate({ names: selectedNames, disabled: false })} loading={setDisabled.isPending}>
             {t("common.enable")}
@@ -187,7 +187,7 @@ export function Accounts() {
         </div>
       )}
 
-      <Card className="overflow-hidden">
+      <div className="overflow-hidden">
         {error ? (
           <div className="p-4">
             <ErrorBox error={error} />
@@ -217,7 +217,7 @@ export function Accounts() {
                   <th className="w-10 py-2.5 pl-4">
                     <Checkbox label={t("accounts.all")} checked={allSelected} indeterminate={someSelected && !allSelected} onChange={(v) => setSelected(v ? new Set(rows.map((r) => r.name)) : new Set())} />
                   </th>
-                  <th className="w-[30%] min-w-56 py-2.5 pr-3 font-medium">{t("accounts.col.account")}</th>
+                  <th className="min-w-56 py-2.5 pr-3 font-medium">{t("accounts.col.account")}</th>
                   <th className="py-2.5 pr-3 font-medium">{t("accounts.col.status")}</th>
                   <th className="hidden py-2.5 pr-3 font-medium lg:table-cell">{t("accounts.col.prefix")}</th>
                   <th className="hidden py-2.5 pr-3 font-medium lg:table-cell">{t("quota.col")}</th>
@@ -230,7 +230,7 @@ export function Accounts() {
                 {rows.map((c) => {
                   const status = credentialStatus(c);
                   return (
-                    <tr key={c.name} className={cn("group border-b border-line last:border-0 hover:bg-surface-2/60", selected.has(c.name) && "bg-accent-soft/40")}>
+                    <tr key={c.name} className={cn("group border-b border-line last:border-0", selected.has(c.name) && "bg-accent-soft")}>
                       <td className="py-2.5 pl-4">
                         <Checkbox
                           label={c.name}
@@ -247,7 +247,7 @@ export function Accounts() {
                       </td>
                       <td className="max-w-0 min-w-56 py-2.5 pr-3">
                         <div className="flex items-center gap-2.5">
-                          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg text-[11px] font-semibold text-white" style={{ background: providerColor(c.provider) }}>
+                          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-2xs font-semibold text-muted">
                             {providerName(c.provider).slice(0, 2)}
                           </span>
                           <div className="min-w-0">
@@ -275,7 +275,7 @@ export function Accounts() {
                       <td className="hidden py-2.5 pr-3 md:table-cell">
                         <div className="flex items-center gap-3">
                           <Sparkline buckets={c.recent_requests ?? []} />
-                          <span className="text-xs whitespace-nowrap tabular-nums">
+                          <span className="text-xs whitespace-nowrap">
                             <span className="text-ok">{c.success ?? 0}</span>
                             <span className="text-faint"> / </span>
                             <span className={(c.failed ?? 0) > 0 ? "text-err" : "text-faint"}>{c.failed ?? 0}</span>
@@ -304,7 +304,7 @@ export function Accounts() {
             </table>
           </div>
         )}
-      </Card>
+      </div>
 
       <OAuthModal open={oauthOpen} onClose={() => setOauthOpen(false)} onAdded={invalidate} />
       <ImportModal open={importOpen} onClose={() => setImportOpen(false)} onImported={invalidate} />
@@ -318,7 +318,7 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick: (
   return (
     <button
       onClick={onClick}
-      className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors", active ? "border-accent/40 bg-accent-soft text-accent" : "border-line bg-surface text-muted hover:text-fg")}
+      className={cn("press inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium", active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2 hover:text-fg")}
     >
       {children}
     </button>
@@ -404,9 +404,9 @@ function OAuthModal({ open, onClose, onAdded }: { open: boolean; onClose: () => 
       {phase === "pick" && (
         <div className="grid grid-cols-2 gap-2">
           {OAUTH_PROVIDERS.map((p) => (
-            <button key={p.id} onClick={() => start(p.id)} disabled={!!starting} className="flex items-center gap-3 rounded-xl border border-line p-3 text-left transition-colors hover:border-accent/50 hover:bg-surface-2 disabled:opacity-60">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg text-xs font-semibold text-white" style={{ background: providerColor(p.id) }}>
-                {starting === p.id ? <Spinner className="text-white" /> : p.name.slice(0, 2)}
+            <button key={p.id} onClick={() => start(p.id)} disabled={!!starting} className="press flex items-center gap-3 rounded-lg border border-line p-3 text-left hover:border-line-strong hover:bg-surface-2 disabled:opacity-60">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-xs font-semibold text-muted">
+                {starting === p.id ? <Spinner className="text-muted" /> : p.name.slice(0, 2)}
               </span>
               <span className="min-w-0">
                 <span className="block text-sm font-medium">{p.name}</span>
@@ -433,7 +433,7 @@ function OAuthModal({ open, onClose, onAdded }: { open: boolean; onClose: () => 
           <Step n={2} title={t("oauth.step2")}>
             <p className="mb-2 text-xs text-muted">{t("oauth.step2Hint")}</p>
             <div className="flex gap-2">
-              <Input value={redirect} onChange={(e) => setRedirect(e.target.value)} placeholder={t("oauth.redirectPlaceholder")} className="font-mono text-xs" />
+              <Input value={redirect} onChange={(e) => setRedirect(e.target.value)} placeholder={t("oauth.redirectPlaceholder")} className="text-xs" />
               <Button variant="primary" onClick={submitRedirect} loading={submitting} disabled={!redirect.trim()}>
                 {t("oauth.submit")}
               </Button>

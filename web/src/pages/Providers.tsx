@@ -7,7 +7,7 @@ import { qk, useConfig, useKeyUsage, type KeyUsage } from "../lib/queries";
 import { FAMILIES, PRIMARY_FAMILIES, familyById, providerColor } from "../lib/providers";
 import { cn, maskSecret, parseKeys } from "../lib/util";
 import { UpstreamModelsModal } from "../components/UpstreamModels";
-import { Badge, Button, Card, CopyButton, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Skeleton, Switch, Textarea, useConfirm, useNotify } from "../components/ui";
+import { Badge, Button, CopyButton, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Skeleton, Switch, Textarea, useConfirm, useNotify } from "../components/ui";
 
 type Editing = { family: string; index: number | null };
 
@@ -58,18 +58,16 @@ export function Providers() {
           ))}
         </div>
       ) : total === 0 ? (
-        <Card>
-          <Empty
-            icon={<Server className="size-5" />}
-            title={t("providers.empty")}
-            hint={t("providers.emptyHint")}
-            action={
-              <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setEditing({ family: "openai-compatibility", index: null })}>
-                {t("providers.add")}
-              </Button>
-            }
-          />
-        </Card>
+        <Empty
+          icon={<Server className="size-5" />}
+          title={t("providers.empty")}
+          hint={t("providers.emptyHint")}
+          action={
+            <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setEditing({ family: "openai-compatibility", index: null })}>
+              {t("providers.add")}
+            </Button>
+          }
+        />
       ) : (
         <div className="space-y-8">
           {families.map((family) => (
@@ -146,24 +144,17 @@ function ProviderCard({ family, group, usage, onClick, onToggle }: { family: str
   const keyCount = group.keys?.length ?? 0;
   const off = isGroupDisabled(family, group);
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={onClick}
-      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onClick())}
-      className={cn("group flex cursor-pointer flex-col rounded-xl border border-line bg-surface p-4 text-left transition-all hover:border-line-strong hover:shadow-panel", off && "opacity-60")}
-    >
+    <article className={cn("press group relative flex flex-col rounded-xl border border-line bg-surface p-4 hover:border-line-strong", off && "opacity-60")}>
+      {/* A stretched button keeps the whole card clickable without nesting controls. */}
+      <button type="button" onClick={onClick} className="absolute inset-0 rounded-xl" aria-label={`${t("common.edit")} ${group.name || familyById(family).title}`} />
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="truncate font-medium">{group.name || familyById(family).title}</div>
-          <div className="mt-0.5 truncate font-mono text-xs text-faint">{group["base-url"] || familyById(family).defaultBase || t("common.none")}</div>
+          <div className="mt-0.5 truncate text-xs text-faint">{group["base-url"] || familyById(family).defaultBase || t("common.none")}</div>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="relative z-10 flex shrink-0 items-center gap-1.5">
           {group.prefix && <Badge tone="accent">{group.prefix}/</Badge>}
-          {/* The switch must not open the editor. */}
-          <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-            <Switch checked={!off} onChange={(on) => onToggle(!on)} label={t("common.enabled")} />
-          </span>
+          <Switch checked={!off} onChange={(on) => onToggle(!on)} label={t("common.enabled")} />
         </div>
       </div>
       <div className="mt-auto flex items-center gap-3 pt-4 text-xs text-muted">
@@ -174,14 +165,14 @@ function ProviderCard({ family, group, usage, onClick, onToggle }: { family: str
         <span>·</span>
         <span>{group.models?.length ? `${group.models.length} ${t("providers.models")}` : t("providers.allModels")}</span>
         {stats.success + stats.failed > 0 && (
-          <span className="ml-auto tabular-nums">
+          <span className="ml-auto">
             <span className="text-ok">{stats.success}</span>
             <span className="text-faint"> / </span>
             <span className={stats.failed ? "text-err" : "text-faint"}>{stats.failed}</span>
           </span>
         )}
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -359,7 +350,7 @@ function ProviderEditor({ editing, groups, onClose }: { editing: Editing; groups
         </>
       }
     >
-      <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+      <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-4">
           <div>
             <span className="mb-1.5 block text-xs font-medium text-muted">{t("providers.format")}</span>
@@ -369,10 +360,10 @@ function ProviderEditor({ editing, groups, onClose }: { editing: Editing; groups
                   key={f.id}
                   type="button"
                   onClick={() => setFamily(f.id)}
-                  className={cn("rounded-lg border px-2.5 py-2 text-left transition-colors", family === f.id ? "border-accent bg-accent-soft" : "border-line hover:bg-surface-2")}
+                  className={cn("press rounded-lg border px-2.5 py-2 text-left", family === f.id ? "border-accent bg-accent-soft" : "border-line hover:bg-surface-2")}
                 >
                   <span className={cn("block text-xs font-medium", family === f.id && "text-accent")}>{f.format ? t(f.format) : f.title}</span>
-                  <span className="block truncate font-mono text-[10.5px] text-faint">{f.endpoint}</span>
+                  <span className="block truncate font-mono text-2xs text-faint">{f.endpoint}</span>
                 </button>
               ))}
             </div>
@@ -382,11 +373,11 @@ function ProviderEditor({ editing, groups, onClose }: { editing: Editing; groups
               <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="dashscope" autoFocus={isNew} />
             </Field>
             <Field label={t("providers.prefix")} hint={t("providers.prefixHint")}>
-              <Input value={prefix} onChange={(e) => setPrefix(e.target.value.replace(/\s|\//g, ""))} placeholder="ds" className="font-mono" />
+              <Input value={prefix} onChange={(e) => setPrefix(e.target.value.replace(/\s|\//g, ""))} placeholder="ds" />
             </Field>
           </div>
           <Field label={t("providers.baseUrl")}>
-            <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={meta.defaultBase} className="font-mono text-xs" />
+            <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={meta.defaultBase} className="text-xs" />
           </Field>
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
@@ -399,11 +390,11 @@ function ProviderEditor({ editing, groups, onClose }: { editing: Editing; groups
             <span className="block text-xs text-faint">{t("providers.modelsHint")}</span>
           </div>
           <Field label={t("providers.excluded")} hint={t("providers.excludedHint")}>
-            <Input value={excluded} onChange={(e) => setExcluded(e.target.value)} placeholder="*-preview, gpt-4o" className="font-mono text-xs" />
+            <Input value={excluded} onChange={(e) => setExcluded(e.target.value)} placeholder="*-preview, gpt-4o" className="text-xs" />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label={t("providers.proxy")} hint={t("providers.proxyHint")}>
-              <Input value={proxy} onChange={(e) => setProxy(e.target.value)} placeholder={t("common.optional")} className="font-mono text-xs" />
+              <Input value={proxy} onChange={(e) => setProxy(e.target.value)} placeholder={t("common.optional")} className="text-xs" />
             </Field>
             <Field label={t("providers.headers")} hint={t("providers.headersHint")}>
               <Textarea value={headers} onChange={(e) => setHeaders(e.target.value)} className="min-h-9 font-mono text-xs" rows={1} spellCheck={false} />
@@ -421,13 +412,13 @@ function ProviderEditor({ editing, groups, onClose }: { editing: Editing; groups
               {t("providers.keysLabel")} · {keys.length}
             </span>
           </div>
-          <div className="max-h-72 space-y-1 overflow-y-auto rounded-lg border border-line p-1">
+          <div className="max-h-72 space-y-1 overflow-y-auto">
             {keys.length === 0 ? (
               <p className="px-2 py-6 text-center text-sm text-faint">{t("providers.noKeys")}</p>
             ) : (
               keys.map((k, i) => (
                 <div key={`${k["api-key"]}-${i}`} className="group flex items-center gap-2 rounded-md px-2 py-1 hover:bg-surface-2">
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs" title={k["api-key"]}>
+                  <span className="min-w-0 flex-1 truncate text-xs" title={k["api-key"]}>
                     {maskSecret(k["api-key"])}
                   </span>
                   <CopyButton value={k["api-key"]} className="opacity-0 group-hover:opacity-100" />
@@ -439,7 +430,7 @@ function ProviderEditor({ editing, groups, onClose }: { editing: Editing; groups
                     placeholder="1"
                     value={k.weight ?? ""}
                     onChange={(e) => setKeys(keys.map((x, j) => (j === i ? { ...x, weight: e.target.value === "" ? undefined : Number(e.target.value) } : x)))}
-                    className="h-7 w-14 rounded-md border border-line bg-surface px-1.5 text-xs tabular-nums focus:border-accent focus:outline-none"
+                    className="h-7 w-14 rounded-md border border-line bg-surface px-1.5 text-xs focus:border-accent focus:outline-none"
                   />
                   <IconButton label={t("common.delete")} className="size-7 hover:text-err" onClick={() => setKeys(keys.filter((_, j) => j !== i))}>
                     <Trash2 className="size-3.5" />
@@ -448,7 +439,7 @@ function ProviderEditor({ editing, groups, onClose }: { editing: Editing; groups
               ))
             )}
           </div>
-          <div className="space-y-2 rounded-lg border border-dashed border-line-strong p-3">
+          <div className="space-y-2 rounded-lg bg-surface-2/60 p-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium">{t("providers.bulk")}</span>
               <Button size="sm" variant="ghost" icon={<FileText className="size-3.5" />} onClick={() => fileRef.current?.click()}>
@@ -466,7 +457,7 @@ function ProviderEditor({ editing, groups, onClose }: { editing: Editing; groups
                 }}
               />
             </div>
-            <Textarea value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={"sk-aaa, sk-bbb\nsk-ccc"} className="min-h-20 font-mono text-xs" spellCheck={false} />
+            <Textarea value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={"sk-aaa, sk-bbb\nsk-ccc"} className="min-h-20 text-xs" spellCheck={false} />
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-faint">{t("providers.bulkHint")}</span>
               <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} disabled={keyPreview === 0} onClick={() => addBulk(bulk)}>

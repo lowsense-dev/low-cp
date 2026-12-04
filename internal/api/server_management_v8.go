@@ -58,6 +58,7 @@ func (s *Server) registerManagementV8Routes() {
 	v8.DELETE("/lowcp/domain", s.mgmt.DeleteDomain)
 	v8.POST("/lowcp/quota", s.mgmt.GetQuota)
 	v8.GET("/lowcp/models", s.mgmt.ListAvailableModels)
+	v8.POST("/lowcp/chat", s.chatCompletion)
 	v8.POST("/lowcp/upstream-models", s.mgmt.ListUpstreamModels)
 	v8.GET("/lowcp/stats", s.mgmt.GetStats)
 	v8.GET("/lowcp/requests", s.mgmt.ListRequests)

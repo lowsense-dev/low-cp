@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff, KeyRound, Plus, RotateCcw, Settings2, Sparkles, Trash2 } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Plus, RotateCcw, Settings2, Trash2 } from "lucide-react";
 import { api, post, put, type KeyPolicy } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { useAvailableModels, useConfig, useConfigWrite, useKeyTokenUsage, qk } from "../lib/queries";
 import { cn, maskSecret, parseKeys, randomKey, relativeTime } from "../lib/util";
-import { Badge, Button, Card, CopyButton, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Segmented, Skeleton, Switch, Textarea, useConfirm, useNotify } from "../components/ui";
+import { Badge, Button, CopyButton, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Segmented, Skeleton, Switch, Textarea, useConfirm, useNotify } from "../components/ui";
 import { ModelPicker } from "../components/ModelPicker";
 import { formatCompact } from "../components/StackedBars";
 
@@ -90,13 +90,13 @@ export function AccessKeys() {
             <Button icon={<Plus className="size-4" />} onClick={() => setBulkOpen(true)}>
               {t("access.bulk")}
             </Button>
-            <Button variant="primary" icon={<Sparkles className="size-4" />} onClick={generate} loading={write.isPending}>
+            <Button variant="primary" icon={<KeyRound className="size-4" />} onClick={generate} loading={write.isPending}>
               {t("access.generate")}
             </Button>
           </>
         }
       />
-      <Card>
+      <div>
         {error ? (
           <div className="p-4">
             <ErrorBox error={error} />
@@ -118,7 +118,7 @@ export function AccessKeys() {
                   <KeyRound className="size-4 shrink-0 text-faint" />
                   <div className="min-w-0 flex-1">
                     {policy.name && <div className="truncate text-sm font-medium">{policy.name}</div>}
-                    <code className={cn("block truncate font-mono", policy.name ? "text-xs text-muted" : "text-[13px]")}>{revealed.has(key) ? key : maskSecret(key)}</code>
+                    <code className={cn("block truncate", policy.name ? "text-xs text-muted" : "text-sm")}>{revealed.has(key) ? key : maskSecret(key)}</code>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <PolicyBadges policy={policy} used={used} lang={lang} />
@@ -140,7 +140,7 @@ export function AccessKeys() {
             })}
           </ul>
         )}
-      </Card>
+      </div>
 
       <Modal
         open={bulkOpen}
@@ -157,7 +157,7 @@ export function AccessKeys() {
           </>
         }
       >
-        <Textarea autoFocus value={bulk} onChange={(e) => setBulk(e.target.value)} className="min-h-40 font-mono text-xs" placeholder={"sk-one, sk-two\nsk-three"} spellCheck={false} />
+        <Textarea autoFocus value={bulk} onChange={(e) => setBulk(e.target.value)} className="min-h-40 text-xs" placeholder={"sk-one, sk-two\nsk-three"} spellCheck={false} />
       </Modal>
 
       {editing && <KeySettingsModal apiKey={editing} policies={policies} used={usage?.[editing] ?? { total: 0, today: 0 }} onClose={() => setEditing(null)} />}
@@ -186,10 +186,10 @@ function UsageBadge({ used, limit, lang, suffix }: { used: number; limit: number
   const tone = ratio >= 1 ? "err" : ratio >= 0.8 ? "warn" : "neutral";
   return (
     <Badge tone={tone} className="gap-1.5">
-      <span className="inline-block h-1 w-8 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+      <span className="inline-block h-1 w-8 overflow-hidden rounded-full bg-current/20">
         <span className="block h-full rounded-full bg-current" style={{ width: `${ratio * 100}%` }} />
       </span>
-      <span className="tabular-nums">
+      <span>
         {formatCompact(used, lang)} / {formatCompact(limit, lang)}
       </span>
       {suffix && <span className="opacity-70">{suffix}</span>}
@@ -307,7 +307,7 @@ function KeySettingsModal({ apiKey, policies, used, onClose }: { apiKey: string;
       wide
       onClose={onClose}
       title={t("keys.settings")}
-      description={<code className="font-mono">{maskSecret(apiKey)}</code>}
+      description={<code>{maskSecret(apiKey)}</code>}
       footer={
         <>
           <Button onClick={onClose}>{t("common.cancel")}</Button>
@@ -317,7 +317,7 @@ function KeySettingsModal({ apiKey, policies, used, onClose }: { apiKey: string;
         </>
       }
     >
-      <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+      <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-5">
           <Field label={t("keys.name")}>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("keys.namePlaceholder")} maxLength={64} autoFocus />
@@ -326,7 +326,7 @@ function KeySettingsModal({ apiKey, policies, used, onClose }: { apiKey: string;
           <section className="flex items-center justify-between gap-3 rounded-xl bg-surface-2/60 px-4 py-3">
             <div>
               <div className="text-xs text-muted">{t("keys.used")}</div>
-              <div className="mt-0.5 text-sm font-medium tabular-nums">
+              <div className="mt-0.5 text-sm font-medium">
                 {t("keys.usedTotal", { n: used.total.toLocaleString(lang) })} · {t("keys.usedToday", { n: used.today.toLocaleString(lang) })}
               </div>
             </div>
@@ -339,10 +339,10 @@ function KeySettingsModal({ apiKey, policies, used, onClose }: { apiKey: string;
             <h3 className="text-sm font-medium">{t("keys.limits")}</h3>
             <div className="grid grid-cols-2 gap-3">
               <Field label={t("keys.totalTokens")}>
-                <Input inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value)} placeholder={t("keys.unlimited")} className="tabular-nums" />
+                <Input inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value)} placeholder={t("keys.unlimited")} />
               </Field>
               <Field label={t("keys.dailyTokens")}>
-                <Input inputMode="numeric" value={daily} onChange={(e) => setDaily(e.target.value)} placeholder={t("keys.unlimited")} className="tabular-nums" />
+                <Input inputMode="numeric" value={daily} onChange={(e) => setDaily(e.target.value)} placeholder={t("keys.unlimited")} />
               </Field>
             </div>
             <p className="text-xs text-faint">
@@ -371,10 +371,10 @@ function KeySettingsModal({ apiKey, policies, used, onClose }: { apiKey: string;
             </span>
             <Switch checked={restrict} onChange={setRestrict} label={t("access.modelsRestrict")} />
           </label>
-          <div className={cn("space-y-3 transition-opacity", !restrict && "pointer-events-none opacity-40")} aria-disabled={!restrict}>
+          <div className={cn("space-y-3 transition", !restrict && "pointer-events-none opacity-40")} aria-disabled={!restrict}>
             <ModelPicker models={models} loading={modelsLoading} selected={selected} onChange={setSelected} />
             <Field label={t("access.patterns")} hint={t("access.patternsHint")}>
-              <Input value={patterns} onChange={(e) => setPatterns(e.target.value)} placeholder="ds/*, *claude*" className="font-mono text-xs" />
+              <Input value={patterns} onChange={(e) => setPatterns(e.target.value)} placeholder="ds/*, *claude*" className="text-xs" />
             </Field>
           </div>
         </section>

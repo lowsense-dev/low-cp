@@ -62,6 +62,72 @@ export const patch = <T>(path: string, json: unknown) => api<T>(path, { method: 
 export const post = <T>(path: string, json?: unknown) => api<T>(path, { method: "POST", json });
 export const del = <T>(path: string, json?: unknown) => api<T>(path, { method: "DELETE", json });
 
+// ---- Chat relay (management-authenticated, no client API key needed) ----
+
+export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+export type ChatUsage = { prompt_tokens?: number; completion_tokens?: number };
+export type ChatDelta = { content?: string; reasoning?: string; usage?: ChatUsage };
+
+/** Stream one chat completion through the panel relay; every chunk goes to onDelta. */
+export async function streamChat(body: { model: string; messages: ChatMessage[]; stream: true }, onDelta: (delta: ChatDelta) => void, signal?: AbortSignal): Promise<void> {
+  const res = await fetch(`${BASE}/lowcp/chat`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${getKey()}`, "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (res.status === 401) onUnauthorized();
+  if (!res.ok) {
+    const text = await res.text();
+    let message = text;
+    try {
+      const parsed = JSON.parse(text) as { error?: string | { message?: string }; message?: string };
+      message = (typeof parsed.error === "string" ? parsed.error : parsed.error?.message) ?? parsed.message ?? text;
+    } catch {
+      /* plain-text body */
+    }
+    throw new ApiError(res.status, message || res.statusText);
+  }
+  // A coalesced non-stream reply still renders as one delta.
+  if (!res.headers.get("Content-Type")?.includes("text/event-stream") || !res.body) {
+    const data = (await res.json()) as { choices?: { message?: { content?: string; reasoning_content?: string } }[]; usage?: ChatUsage };
+    const choice = data.choices?.[0]?.message;
+    onDelta({ content: choice?.content, reasoning: choice?.reasoning_content, usage: data.usage });
+    return;
+  }
+  type Chunk = { choices?: { delta?: { content?: string; reasoning_content?: string; reasoning?: string } }[]; usage?: ChatUsage };
+  const handle = (event: string) => {
+    const payload = event
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trimStart())
+      .join("\n");
+    if (!payload || payload === "[DONE]") return;
+    let chunk: Chunk;
+    try {
+      chunk = JSON.parse(payload) as Chunk;
+    } catch {
+      return;
+    }
+    const delta = chunk.choices?.[0]?.delta;
+    onDelta({ content: delta?.content, reasoning: delta?.reasoning_content ?? delta?.reasoning, usage: chunk.usage });
+  };
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true }).replaceAll("\r\n", "\n");
+    for (let i = buffer.indexOf("\n\n"); i >= 0; i = buffer.indexOf("\n\n")) {
+      handle(buffer.slice(0, i));
+      buffer = buffer.slice(i + 2);
+    }
+  }
+  buffer += decoder.decode();
+  if (buffer.trim()) handle(buffer);
+}
+
 // ---- Types (only the fields the panel reads) ----
 
 export type RecentBucket = { time: string; success: number; failed: number };

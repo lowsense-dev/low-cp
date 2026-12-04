@@ -4,9 +4,9 @@ import { ChevronRight, Pause, Play, ScrollText, Search } from "lucide-react";
 import { get, type RequestEntry } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { useConfig, useCredentials } from "../lib/queries";
-import { providerColor, providerName } from "../lib/providers";
+import { familyById, providerColor, providerName } from "../lib/providers";
 import { cn, maskSecret } from "../lib/util";
-import { Badge, Button, Card, CopyButton, Empty, ErrorBox, Input, Skeleton, Switch } from "../components/ui";
+import { Badge, Button, CopyButton, Empty, ErrorBox, Input, Skeleton, Switch } from "../components/ui";
 import { formatCompact as formatCompactNum } from "../components/StackedBars";
 
 function statusTone(status: number) {
@@ -51,6 +51,27 @@ export function RequestLog() {
     return labels;
   }, [credentials, config]);
 
+  // API-key credentials are grouped by upstream; the group (name or host) is a
+  // better provider label than the wire family shared by every custom upstream.
+  const upstreamLabels = useMemo(() => {
+    const labels: Record<string, { label: string; family: string }> = {};
+    for (const [family, groups] of Object.entries(config?.["api-keys"] ?? {}))
+      for (const g of groups ?? []) {
+        const hostOf = (value?: string) => {
+          try {
+            return value ? new URL(value).host : "";
+          } catch {
+            return "";
+          }
+        };
+        const host = hostOf(g["base-url"]);
+        const familyHost = hostOf(familyById(family).defaultBase);
+        const label = g.name || (host && host !== familyHost ? host : "") || g.prefix || familyById(family).title;
+        for (const k of g.keys ?? []) if (k.auth_index) labels[k.auth_index] = { label, family };
+      }
+    return labels;
+  }, [config]);
+
   const keyNames = config?.access?.["key-policies"] ?? {};
   const rows = query.data ?? [];
   const time = (iso: string) => new Date(iso).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -76,11 +97,9 @@ export function RequestLog() {
       ) : query.isLoading ? (
         <Skeleton className="h-64 rounded-xl" />
       ) : rows.length === 0 ? (
-        <Card>
-          <Empty icon={<ScrollText className="size-5" />} title={t("logs.noRequests")} hint={t("logs.memoryNote")} />
-        </Card>
+        <Empty icon={<ScrollText className="size-5" />} title={t("logs.noRequests")} hint={t("logs.memoryNote")} />
       ) : (
-        <Card className="overflow-hidden">
+        <div className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -99,6 +118,7 @@ export function RequestLog() {
               <tbody>
                 {rows.map((r) => {
                   const failed = r.status >= 400;
+                  const upstream = r.account ? upstreamLabels[r.account] : undefined;
                   const expanded = open === r.id;
                   return (
                     <Fragment key={r.id}>
@@ -107,44 +127,61 @@ export function RequestLog() {
                         className={cn("border-b border-line last:border-0", failed ? "cursor-pointer hover:bg-surface-2/60" : "", expanded && "bg-surface-2/60")}
                         aria-expanded={failed ? expanded : undefined}
                       >
-                        <td className="py-2 pl-3 text-faint">{failed && <ChevronRight className={cn("size-3.5 transition-transform", expanded && "rotate-90")} />}</td>
-                        <td className="py-2 pr-3 font-mono text-xs whitespace-nowrap text-muted" title={new Date(r.time).toLocaleString(lang)}>
+                        <td className="py-2 pl-3 text-faint">
+                          {failed && (
+                            <button
+                              aria-expanded={expanded}
+                              aria-label={t("logs.errorText")}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpen(expanded ? null : r.id);
+                              }}
+                              className="press inline-flex items-center justify-center rounded p-0.5 hover:text-fg"
+                            >
+                              <ChevronRight className={cn("size-3.5 transition-transform", expanded && "rotate-90")} />
+                            </button>
+                          )}
+                        </td>
+                        <td className="py-2 pr-3 text-xs whitespace-nowrap text-muted" title={new Date(r.time).toLocaleString(lang)}>
                           {time(r.time)}
                         </td>
-                        <td className="py-2 pr-3 font-mono text-xs whitespace-nowrap">{r.ip}</td>
+                        <td className="py-2 pr-3 text-xs whitespace-nowrap">{r.ip}</td>
                         <td className="hidden max-w-40 truncate py-2 pr-3 text-xs text-muted xl:table-cell" title={r.key ? maskSecret(r.key) : undefined}>
-                          {r.key ? keyNames[r.key]?.name || <span className="font-mono">{maskSecret(r.key)}</span> : "—"}
+                          {r.key ? keyNames[r.key]?.name || maskSecret(r.key) : "–"}
                         </td>
                         <td className="py-2 pr-3">
                           {r.provider ? (
-                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={r.account ? accountLabels[r.account] ?? r.account : undefined}>
-                              <span className="size-2 rounded-full" style={{ background: providerColor(r.provider) }} />
-                              {providerName(r.provider)}
+                            <span
+                              className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                              title={upstream ? `${familyById(upstream.family).title} · ${r.provider}` : r.provider}
+                            >
+                              <span className="size-2 rounded-full" style={{ background: providerColor(upstream?.family ?? r.provider) }} />
+                              {upstream?.label ?? providerName(r.provider)}
                               {r.attempts > 1 && <span className="text-xs text-faint">×{r.attempts}</span>}
                             </span>
                           ) : (
-                            <span className="text-faint">—</span>
+                            <span className="text-faint">–</span>
                           )}
                         </td>
-                        <td className="max-w-56 truncate py-2 pr-3 font-mono text-xs" title={r.model}>
-                          {r.model || <span className="text-faint">—</span>}
+                        <td className="max-w-56 truncate py-2 pr-3 text-xs" title={r.model}>
+                          {r.model || <span className="text-faint">–</span>}
                         </td>
-                        <td className="py-2 pr-3 text-right text-xs whitespace-nowrap tabular-nums">
+                        <td className="py-2 pr-3 text-right text-xs whitespace-nowrap">
                           {r.total_tokens ? (
                             <span title={r.cached_tokens ? `${t("stats.cached")}: ${r.cached_tokens.toLocaleString(lang)}` : undefined}>
                               {r.input_tokens.toLocaleString(lang)}
                               {!!r.cached_tokens && <span className="text-faint"> ({formatCompactNum(r.cached_tokens, lang)} {t("stats.cached").toLowerCase()})</span>} <span className="text-faint">→</span> {r.output_tokens.toLocaleString(lang)}
                             </span>
                           ) : (
-                            <span className="text-faint">—</span>
+                            <span className="text-faint">–</span>
                           )}
                         </td>
                         <td className="py-2 pr-3">
-                          <Badge tone={statusTone(r.status)} className="font-mono">
+                          <Badge tone={statusTone(r.status)}>
                             {r.status}
                           </Badge>
                         </td>
-                        <td className="py-2 pr-4 text-right text-xs whitespace-nowrap text-muted tabular-nums">{formatDuration(r.duration_ms)}</td>
+                        <td className="py-2 pr-4 text-right text-xs whitespace-nowrap text-muted">{formatDuration(r.duration_ms)}</td>
                       </tr>
                       {expanded && (
                         <tr className="border-b border-line bg-surface-2/40">
@@ -158,7 +195,7 @@ export function RequestLog() {
                               </span>
                               {r.error && <CopyButton value={r.error} />}
                             </div>
-                            <pre className="max-h-64 overflow-auto rounded-lg bg-surface p-3 font-mono text-xs leading-5 break-all whitespace-pre-wrap text-err">{r.error ? prettyError(r.error) : "—"}</pre>
+                            <pre className="max-h-64 overflow-auto rounded-lg bg-surface p-3 font-mono text-xs leading-5 break-all whitespace-pre-wrap text-err">{r.error ? prettyError(r.error) : "–"}</pre>
                           </td>
                         </tr>
                       )}
@@ -168,7 +205,7 @@ export function RequestLog() {
               </tbody>
             </table>
           </div>
-        </Card>
+        </div>
       )}
       {rows.length > 0 && <p className="mt-2 text-xs text-faint">{t("logs.memoryNote")}</p>}
     </>

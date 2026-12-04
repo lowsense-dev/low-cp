@@ -68,7 +68,7 @@ export function ProviderPrefixesModal({ open, onClose }: { open: boolean; onClos
         </>
       }
     >
-      <div className="divide-y divide-line">
+      <div className="space-y-1">
         {OAUTH_PROVIDERS.map((p) => {
           const row = rows[p.id];
           if (!row) return null;
@@ -86,13 +86,13 @@ export function ProviderPrefixesModal({ open, onClose }: { open: boolean; onClos
                     value={row.prefix}
                     disabled={!row.enabled}
                     onChange={(e) => setRows({ ...rows, [p.id]: { ...row, prefix: e.target.value.replace(/[\s/]/g, "") } })}
-                    className="h-8 pr-5 font-mono text-xs"
+                    className="h-8 pr-5 text-xs"
                     aria-label={`${p.name} prefix`}
                     aria-invalid={!!error}
                   />
-                  <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 font-mono text-xs text-faint">/</span>
+                  <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs text-faint">/</span>
                 </div>
-                {error && <span className="mt-0.5 block text-[11px] leading-tight text-err">{error}</span>}
+                {error && <span className="mt-0.5 block text-2xs leading-tight text-err">{error}</span>}
               </div>
               <Switch label={p.name} checked={row.enabled} onChange={(v) => setRows({ ...rows, [p.id]: { ...row, enabled: v } })} />
             </div>

@@ -5,7 +5,7 @@ import { ApiError, api, get } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { useConfigPatch } from "../lib/queries";
 import { cn, downloadBlob } from "../lib/util";
-import { Button, Card, Empty, ErrorBox, Input, PageHeader, Segmented, useConfirm, useNotify } from "../components/ui";
+import { Button, Empty, ErrorBox, Input, PageHeader, Segmented, useConfirm, useNotify } from "../components/ui";
 import { RequestLog } from "./RequestLog";
 
 type LogsResponse = { lines?: string[]; "next-cursor"?: string; "cursor-reset"?: boolean };
@@ -106,30 +106,28 @@ function SystemLog() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
-            <div className="relative w-56">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
-              <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("logs.filter")} className="pl-9" aria-label={t("logs.filter")} />
-            </div>
-            <Button icon={live ? <Pause className="size-4" /> : <Play className="size-4" />} onClick={() => setLive(!live)}>
-              {live ? t("logs.live") : t("logs.paused")}
-            </Button>
-            <Button icon={<Trash2 className="size-4" />} onClick={clear} disabled={disabled}>
-              {t("logs.clear")}
-            </Button>
-                </div>
+        <div className="relative w-56">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
+          <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("logs.filter")} className="pl-9" aria-label={t("logs.filter")} />
+        </div>
+        <Button icon={live ? <Pause className="size-4" /> : <Play className="size-4" />} onClick={() => setLive(!live)}>
+          {live ? t("logs.live") : t("logs.paused")}
+        </Button>
+        <Button icon={<Trash2 className="size-4" />} onClick={clear} disabled={disabled}>
+          {t("logs.clear")}
+        </Button>
+      </div>
 
       {disabled ? (
-        <Card>
-          <Empty
-            icon={<FileWarning className="size-5" />}
-            title={t("logs.disabled")}
-            action={
-              <Button variant="primary" onClick={enableFileLogging} loading={patchConfig.isPending}>
-                {t("logs.enable")}
-              </Button>
-            }
-          />
-        </Card>
+        <Empty
+          icon={<FileWarning className="size-5" />}
+          title={t("logs.disabled")}
+          action={
+            <Button variant="primary" onClick={enableFileLogging} loading={patchConfig.isPending}>
+              {t("logs.enable")}
+            </Button>
+          }
+        />
       ) : (
         <>
           {error != null && (
@@ -143,7 +141,7 @@ function SystemLog() {
               const el = e.currentTarget;
               stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
             }}
-            className="h-[60vh] overflow-auto rounded-xl border border-line bg-surface p-3 font-mono text-[12px] leading-5"
+            className="log-view overflow-auto rounded-xl border border-line bg-surface p-3 font-mono text-xs leading-5"
           >
             {shown.map((line, i) => (
               <div key={i} className={cn("whitespace-pre-wrap break-all", lineTone(line))}>
@@ -156,21 +154,21 @@ function SystemLog() {
       )}
 
       <h2 className="mt-8 mb-3 font-semibold">{t("logs.errors")}</h2>
-      <Card>
+      <div>
         {(errorFiles.data ?? []).length === 0 ? (
           <p className="px-4 py-6 text-center text-sm text-faint">{t("logs.noErrors")}</p>
         ) : (
           <ul className="divide-y divide-line">
             {errorFiles.data!.map((f) => (
               <li key={f.name} className="flex items-center gap-3 px-4 py-2">
-                <span className="min-w-0 flex-1 truncate font-mono text-xs">{f.name}</span>
-                {f.size != null && <span className="text-xs text-faint tabular-nums">{(f.size / 1024).toFixed(1)} KB</span>}
+                <span className="min-w-0 flex-1 truncate text-xs">{f.name}</span>
+                {f.size != null && <span className="text-xs text-faint">{(f.size / 1024).toFixed(1)} KB</span>}
                 <Button size="sm" variant="ghost" icon={<Download className="size-3.5" />} onClick={() => downloadError(f.name)} />
               </li>
             ))}
           </ul>
         )}
-      </Card>
+      </div>
     </>
   );
 }

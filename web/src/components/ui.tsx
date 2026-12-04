@@ -30,12 +30,12 @@ export function Button({ variant = "secondary", size = "md", loading, icon, clas
       {...rest}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-colors select-none disabled:cursor-not-allowed disabled:opacity-50",
+        "press inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap select-none disabled:cursor-not-allowed disabled:opacity-50",
         size === "sm" ? "h-7 px-2.5 text-xs" : "h-9 px-3.5 text-sm",
         variant === "primary" && "bg-accent text-accent-fg hover:bg-accent-hover",
         variant === "secondary" && "border border-line bg-surface text-fg hover:bg-surface-2",
         variant === "ghost" && "text-muted hover:bg-surface-2 hover:text-fg",
-        variant === "danger" && "bg-err text-white hover:opacity-90",
+        variant === "danger" && "bg-err text-on-accent hover:opacity-90",
         className,
       )}
     >
@@ -51,7 +51,7 @@ export function IconButton({ label, className, ...rest }: React.ComponentProps<"
       {...rest}
       aria-label={label}
       title={label}
-      className={cn("inline-flex size-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-40", className)}
+      className={cn("press inline-flex size-8 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-40", className)}
     />
   );
 }
@@ -59,7 +59,7 @@ export function IconButton({ label, className, ...rest }: React.ComponentProps<"
 // ---------- Form controls ----------
 
 const fieldBase =
-  "w-full rounded-lg border border-line bg-surface px-3 text-sm text-fg placeholder:text-faint transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:opacity-60";
+  "w-full rounded-lg border border-line bg-surface px-3 text-sm text-fg placeholder:text-faint transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60";
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...rest} className={cn(fieldBase, "h-9", className)} />;
@@ -71,7 +71,7 @@ export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLText
 
 export function Select({ className, children, ...rest }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select {...rest} className={cn(fieldBase, "h-9 appearance-none bg-[length:16px] bg-[right_8px_center] bg-no-repeat pr-8", className)} style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9aa4' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }}>
+    <select {...rest} className={cn(fieldBase, "select-chevron h-9 appearance-none pr-8", className)}>
       {children}
     </select>
   );
@@ -97,9 +97,9 @@ export function Switch({ checked, onChange, disabled, label }: { checked: boolea
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={cn("relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50", checked ? "bg-accent" : "bg-line-strong")}
+      className={cn("relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition disabled:opacity-50", checked ? "bg-accent" : "bg-line-strong")}
     >
-      <span className={cn("inline-block size-4 rounded-full bg-white shadow transition-transform", checked ? "translate-x-4.5" : "translate-x-0.5")} />
+      <span className={cn("inline-block size-4 rounded-full bg-knob transition-transform", checked ? "translate-x-4" : "translate-x-0.5")} />
     </button>
   );
 }
@@ -109,7 +109,7 @@ export function Checkbox({ checked, indeterminate, onChange, label }: { checked:
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = !!indeterminate;
   }, [indeterminate]);
-  return <input ref={ref} type="checkbox" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 cursor-pointer rounded accent-[var(--accent)]" />;
+  return <input ref={ref} type="checkbox" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 cursor-pointer rounded" />;
 }
 
 // ---------- Display ----------
@@ -118,7 +118,7 @@ export function Badge({ tone = "neutral", children, className }: { tone?: "neutr
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
+        "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap",
         tone === "neutral" && "bg-surface-2 text-muted",
         tone === "ok" && "bg-ok-soft text-ok",
         tone === "warn" && "bg-warn-soft text-warn",
@@ -138,20 +138,20 @@ export function Card({ children, className }: { children: ReactNode; className?:
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
         <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
         {subtitle && <p className="mt-1 max-w-2xl text-sm text-muted">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
 export function Empty({ icon, title, hint, action }: { icon: ReactNode; title: string; hint?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-      <div className="mb-3 flex size-11 items-center justify-center rounded-xl bg-surface-2 text-muted">{icon}</div>
+    <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+      <div className="mb-3 text-faint [&_svg]:size-6">{icon}</div>
       <p className="font-medium">{title}</p>
       {hint && <p className="mt-1 max-w-sm text-sm text-muted">{hint}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -164,12 +164,12 @@ export function Spinner({ className }: { className?: string }) {
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-md bg-surface-2", className)} />;
+  return <div className={cn("animate-pulse rounded-lg bg-surface-2", className)} />;
 }
 
 export function ErrorBox({ error }: { error: unknown }) {
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-err/30 bg-err-soft px-3 py-2.5 text-sm text-err">
+    <div className="flex items-start gap-2 rounded-lg border border-err/25 bg-err-soft px-3 py-2.5 text-sm text-err">
       <AlertCircle className="mt-0.5 size-4 shrink-0" />
       <span className="break-words">{error instanceof Error ? error.message : String(error)}</span>
     </div>
@@ -196,7 +196,7 @@ export function CopyButton({ value, className }: { value: string; className?: st
 }
 
 export function Code({ children }: { children: ReactNode }) {
-  return <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[12.5px]">{children}</code>;
+  return <code className="rounded-md bg-surface-2 px-1.5 py-0.5 font-mono text-xs">{children}</code>;
 }
 
 // ---------- Modal ----------
@@ -216,20 +216,20 @@ export function Modal({ open, onClose, title, description, children, footer, wid
   }, [open, onClose]);
   if (!open) return null;
   return createPortal(
-    <div className="animate-fade-in fixed inset-0 z-50 flex overflow-y-auto bg-black/50 p-4 backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex overflow-y-auto bg-overlay p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       {/* m-auto centers without clipping the top of dialogs taller than the viewport. */}
-      <div role="dialog" aria-modal="true" className={cn("animate-pop-in m-auto w-full rounded-2xl border border-line bg-surface shadow-panel", wide ? "max-w-3xl" : "max-w-lg")}>
-        <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+      <div role="dialog" aria-modal="true" className={cn("m-auto w-full rounded-xl bg-surface shadow-panel", wide ? "max-w-3xl" : "max-w-lg")}>
+        <div className="flex items-start justify-between gap-4 px-5 pt-4 pb-3">
           <div className="min-w-0">
             <h2 className="font-semibold">{title}</h2>
             {description && <p className="mt-1 text-sm text-muted">{description}</p>}
           </div>
-          <IconButton label={t("common.close")} onClick={onClose} className="-mr-1.5 -mt-1">
+          <IconButton label={t("common.close")} onClick={onClose} className="-mt-1 -mr-1.5">
             <X className="size-4" />
           </IconButton>
         </div>
-        <div className="px-5 py-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
+        <div className="px-5 pb-5">{children}</div>
+        {footer && <div className="flex justify-end gap-2 px-5 pb-4">{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -244,7 +244,11 @@ const ConfirmContext = createContext<(opts: ConfirmOpts) => Promise<boolean>>(as
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const [state, setState] = useState<(ConfirmOpts & { resolve: (v: boolean) => void }) | null>(null);
-  const confirm = useCallback((opts: ConfirmOpts) => new Promise<boolean>((resolve) => setState({ ...opts, resolve })), []);
+  const confirm = useCallback((opts: ConfirmOpts) => {
+    const { promise, resolve } = Promise.withResolvers<boolean>();
+    setState({ ...opts, resolve });
+    return promise;
+  }, []);
   const close = (v: boolean) => {
     state?.resolve(v);
     setState(null);
@@ -289,9 +293,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={push}>
       {children}
       {createPortal(
-        <div className="pointer-events-none fixed right-4 bottom-4 z-[60] flex w-[min(380px,calc(100vw-2rem))] flex-col gap-2" aria-live="polite">
+        <div className="toast-stack pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col gap-2" aria-live="polite">
           {toasts.map((toast) => (
-            <div key={toast.id} className="animate-pop-in pointer-events-auto flex items-start gap-2.5 rounded-xl border border-line bg-surface px-3.5 py-3 text-sm shadow-panel">
+            <div key={toast.id} className="animate-pop-in pointer-events-auto flex items-start gap-2.5 rounded-xl bg-surface px-3.5 py-3 text-sm shadow-panel">
               {toast.tone === "ok" ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-ok" /> : <AlertCircle className="mt-0.5 size-4 shrink-0 text-err" />}
               <span className="min-w-0 break-words">{toast.text}</span>
             </div>
@@ -318,13 +322,13 @@ export function useNotify() {
 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void }) {
   return (
-    <div className="inline-flex rounded-lg border border-line bg-surface-2 p-0.5">
+    <div className="inline-flex rounded-lg bg-surface-2 p-0.5">
       {options.map((opt) => (
         <button
           key={opt.value}
           type="button"
           onClick={() => onChange(opt.value)}
-          className={cn("h-7 rounded-md px-2.5 text-xs font-medium transition-colors", value === opt.value ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg")}
+          className={cn("press h-7 rounded-md px-2.5 text-xs font-medium transition-colors", value === opt.value ? "bg-surface text-fg" : "text-muted hover:text-fg")}
         >
           {opt.label}
         </button>

@@ -41,9 +41,9 @@ function Bar({ window, compact }: { window: QuotaWindow; compact?: boolean }) {
   const used = Math.min(100, Math.max(0, window.used_percent));
   return (
     <div className={compact ? "w-28" : ""}>
-      <div className="mb-0.5 flex items-baseline justify-between gap-2 text-[11px]">
+      <div className="mb-0.5 flex items-baseline justify-between gap-2 text-2xs">
         <span className={cn("truncate", compact ? "text-faint" : "text-muted")}>{window.label}</span>
-        <span className="tabular-nums" style={{ color: tone(used) }}>
+        <span style={{ color: tone(used) }}>
           {Math.round(used)}%
         </span>
       </div>
@@ -97,11 +97,11 @@ function QuotaModal({ open, onClose, credential, report }: { open: boolean; onCl
       {report.windows.length === 0 ? (
         <p className="text-sm text-faint">{t("quota.none")}</p>
       ) : (
-        <div className="max-h-[60vh] space-y-3 overflow-y-auto pr-1">
+        <div className="max-h-96 space-y-3 overflow-y-auto pr-1">
           {report.windows.map((w) => (
             <div key={w.label}>
               <Bar window={w} />
-              {w.resets_at && new Date(w.resets_at).getTime() > Date.now() && <div className="mt-0.5 text-[11px] text-faint">{t("quota.resets", { when: relativeTime(w.resets_at, lang) })}</div>}
+              {w.resets_at && new Date(w.resets_at).getTime() > Date.now() && <div className="mt-0.5 text-2xs text-faint">{t("quota.resets", { when: relativeTime(w.resets_at, lang) })}</div>}
             </div>
           ))}
         </div>

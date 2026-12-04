@@ -88,7 +88,7 @@ export function Settings() {
         </div>
       )}
       {text == null ? (
-        <Skeleton className="h-[70vh] rounded-xl" />
+        <Skeleton className="config-editor" />
       ) : (
         <textarea
           value={text}
@@ -110,7 +110,7 @@ export function Settings() {
           }}
           spellCheck={false}
           aria-label={t("settings.title")}
-          className="h-[70vh] w-full resize-none rounded-xl border border-line bg-surface p-4 font-mono text-[12.5px] leading-5 focus:border-accent focus:outline-none"
+          className="config-editor w-full resize-none rounded-xl border border-line bg-surface p-4 font-mono text-xs leading-5 focus:border-accent focus:outline-none"
         />
       )}
     </>

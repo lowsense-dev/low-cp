@@ -46,7 +46,7 @@ export function UpstreamModelsModal({ source, current, title, onApply, onClose }
       description={title}
       footer={
         <>
-          <span className="mr-auto self-center text-xs text-muted tabular-nums">{upstream ? t("upstream.diff", { added, removed, total: upstream.length }) : ""}</span>
+          <span className="mr-auto self-center text-xs text-muted">{upstream ? t("upstream.diff", { added, removed, total: upstream.length }) : ""}</span>
           <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="primary" onClick={apply} loading={saving} disabled={!upstream || selected.size === 0}>
             {t("upstream.apply")}

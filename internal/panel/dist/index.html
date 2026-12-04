@@ -4,17 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235b5bd6'/%3E%3Cpath d='M7 17h4l3-7 4 13 3-6h4' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext x='16' y='22' font-family='system-ui,sans-serif' font-size='14' font-weight='600' letter-spacing='-0.5' fill='%230f766e' text-anchor='middle'%3Elow%3C/text%3E%3C/svg%3E" />
     <title>low-cp</title>
     <script>
       // Apply the saved theme before first paint to avoid a flash.
       try {
         var t = localStorage.getItem("lowcp.theme");
         document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        var l = localStorage.getItem("lowcp.lang");
+        document.documentElement.lang = l === "en" || l === "ru" ? l : (navigator.language || "en").split("-")[0];
       } catch (e) {}
     </script>
-    <script type="module" crossorigin src="/panel/assets/index-CPxybNKL.js"></script>
-    <link rel="stylesheet" crossorigin href="/panel/assets/index-jqZ5Wgde.css">
+    <script type="module" crossorigin src="/panel/assets/index-DyNmT3zZ.js"></script>
+    <link rel="stylesheet" crossorigin href="/panel/assets/index-BSRLDCyO.css">
   </head>
   <body>
     <div id="root"></div>
