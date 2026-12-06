@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import type { AvailableModel } from "../lib/api";
 import { useI18n } from "../lib/i18n";
@@ -8,6 +8,20 @@ import { Button, Checkbox, Input, Spinner } from "./ui";
 export function ModelPicker({ models, loading, selected, onChange }: { models: AvailableModel[]; loading: boolean; selected: Set<string>; onChange: (next: Set<string>) => void }) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // "/" focuses the search box unless the user is already typing in a field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = document.activeElement as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q ? models.filter((m) => m.id.toLowerCase().includes(q) || m.owned_by?.toLowerCase().includes(q)) : models;
@@ -46,7 +60,7 @@ export function ModelPicker({ models, loading, selected, onChange }: { models: A
       <div className="space-y-2">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("access.modelsSearch")} className="h-8 pl-9 text-xs" aria-label={t("access.modelsSearch")} />
+          <Input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("access.modelsSearch")} className="h-8 pl-9 text-xs" aria-label={t("access.modelsSearch")} />
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <Button size="sm" onClick={() => apply(() => true)}>
@@ -72,7 +86,12 @@ export function ModelPicker({ models, loading, selected, onChange }: { models: A
         ) : (
           groups.map(([owner, list]) => (
             <div key={owner} className="mb-1">
-              {owner !== "–" && <div className="px-2 pt-2 pb-1 text-2xs font-medium text-faint">{owner}</div>}
+              {owner !== "–" && (
+                <div className="sticky top-0 z-10 flex items-baseline justify-between bg-surface px-2 pt-2 pb-1 text-2xs font-medium text-faint">
+                  <span>{owner}</span>
+                  <span className="tabular-nums">{list.length}</span>
+                </div>
+              )}
               {list.map((m) => (
                 <label key={m.id} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1 hover:bg-surface-2">
                   <Checkbox label={m.id} checked={selected.has(m.id)} onChange={(v) => toggle(m.id, v)} />
