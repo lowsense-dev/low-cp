@@ -566,7 +566,7 @@ func (s *Service) registerResolvedModelsForAuthFenced(a *coreauth.Auth, fence mo
 		return s.unregisterModelsForAuthFenced(a, fence)
 	}
 	if !fence.publishModels(s, a.ID, providerKey, normalizedModels) {
-		log.WithFields(log.Fields{"auth_id": a.ID, "provider": providerKey, "models": len(normalizedModels)}).Warnf("model registration for auth %s was superseded during computation; discarded the stale publication instead of overwriting the latest auth state", a.ID)
+		log.WithFields(log.Fields{"auth_id": a.ID, "provider": providerKey, "models": len(normalizedModels)}).Debugf("model registration for auth %s was superseded during computation; discarded the stale publication instead of overwriting the latest auth state", a.ID)
 		return false
 	}
 	return true
@@ -581,7 +581,7 @@ func (s *Service) unregisterModelsForAuthFenced(a *coreauth.Auth, fence modelReg
 		return true
 	}
 	if !fence.publishUnregister(s, a.ID) {
-		log.WithFields(log.Fields{"auth_id": a.ID}).Warnf("model unregistration for auth %s was superseded during computation; discarded the stale removal instead of deleting the latest auth state", a.ID)
+		log.WithFields(log.Fields{"auth_id": a.ID}).Debugf("model unregistration for auth %s was superseded during computation; discarded the stale removal instead of deleting the latest auth state", a.ID)
 		return false
 	}
 	return true
