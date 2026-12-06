@@ -73,3 +73,9 @@ docker-compose.override.yml
 # low-cp
 /low-cp
 web/node_modules/
+
+# local build and backup artifacts
+low-cp.bak-*
+low-cp.new
+config.yaml.bak-*
+low-cp-usage.json
