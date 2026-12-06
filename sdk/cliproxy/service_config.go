@@ -81,6 +81,8 @@ func normalizedRoutingRuntimeState(cfg *config.Config) routingRuntimeState {
 		state.strategy = "fill-first"
 	case "while-no-limit", "whilenolimit", "sticky":
 		state.strategy = "while-no-limit"
+	case "random", "rand":
+		state.strategy = "random"
 	}
 	state.sessionAffinity = cfg.Routing.SessionAffinity
 	if ttl := strings.TrimSpace(cfg.Routing.SessionAffinityTTL); ttl != "" {
@@ -122,6 +124,8 @@ func newRoutingSelectorWithExisting(state routingRuntimeState, existing coreauth
 		selector = &coreauth.FillFirstSelector{}
 	case "while-no-limit":
 		selector = &coreauth.StickySelector{}
+	case "random":
+		selector = &coreauth.RandomSelector{}
 	default:
 		selector = &coreauth.RoundRobinSelector{}
 	}

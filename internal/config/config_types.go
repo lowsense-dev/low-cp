@@ -576,7 +576,8 @@ type QuotaExceeded struct {
 type RoutingConfig struct {
 	// Strategy selects the credential selection strategy.
 	// Supported values: "round-robin" (default), "weighted-round-robin", "fill-first",
-	// "while-no-limit" (stay on one credential until it fails, then stay on the next).
+	// "while-no-limit" (stay on one credential until it fails, then stay on the next),
+	// "random" (uniform pick per request, no per-route state).
 	Strategy string `yaml:"strategy,omitempty" json:"strategy,omitempty"`
 
 	// NoRotateStatuses lists upstream HTTP statuses the while-no-limit strategy treats as

@@ -325,6 +325,8 @@ func normalizeRoutingStrategy(strategy string) (string, bool) {
 		return "fill-first", true
 	case "while-no-limit", "whilenolimit", "sticky":
 		return "while-no-limit", true
+	case "random", "rand":
+		return "random", true
 	default:
 		return "", false
 	}
