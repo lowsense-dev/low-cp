@@ -404,6 +404,11 @@ func expandV8Groups(groups *yaml.Node, provider string) (*yaml.Node, error) {
 			return nil, fmt.Errorf("api-keys.%s[%d] must be a mapping", provider, index)
 		}
 		keys := yamlPath(group, "keys")
+		if keys == nil {
+			// Keyless provider: the upstream accepts anonymous requests (a local
+			// proxy or an open gateway), so there is no credential to rotate.
+			keys = &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+		}
 		if keys == nil || keys.Kind != yaml.SequenceNode {
 			return nil, fmt.Errorf("api-keys.%s[%d].keys must be a list", provider, index)
 		}
