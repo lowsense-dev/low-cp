@@ -92,11 +92,15 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 	case constant.Gemini:
 		models = registry.GetGeminiModels()
 		if entry := resolveConfigGeminiKeyForConfig(cfg, a); entry != nil {
-			if len(entry.Models) > 0 {
+			patterns, masked := configuredModelPatterns(entry.Models)
+			if len(entry.Models) > 0 && !masked {
 				models = buildGeminiConfigModels(entry)
 				models = enrichConfiguredModelContexts(ctx, "gemini", a, models)
 			} else {
 				models = s.upstreamModelsOrFallback(ctx, "gemini", a, models, "google", "gemini", "gemini")
+				if masked {
+					models = filterModelsByMasks(models, patterns)
+				}
 			}
 			if authKind == "apikey" {
 				excluded = entry.ExcludedModels
@@ -106,11 +110,15 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 	case constant.GeminiInteractions:
 		models = registry.GetGeminiModels()
 		if entry := resolveConfigInteractionsKeyForConfig(cfg, a); entry != nil {
-			if len(entry.Models) > 0 {
+			patterns, masked := configuredModelPatterns(entry.Models)
+			if len(entry.Models) > 0 && !masked {
 				models = buildGeminiConfigModels(entry)
 				models = enrichConfiguredModelContexts(ctx, "interactions", a, models)
 			} else {
 				models = s.upstreamModelsOrFallback(ctx, "interactions", a, models, "google", "gemini", "gemini")
+				if masked {
+					models = filterModelsByMasks(models, patterns)
+				}
 			}
 			if authKind == "apikey" {
 				excluded = entry.ExcludedModels
@@ -121,7 +129,10 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 		// Vertex AI Gemini supports the same model identifiers as Gemini.
 		models = registry.GetGeminiVertexModels()
 		if entry := resolveConfigVertexCompatKeyForConfig(cfg, a); entry != nil {
-			if len(entry.Models) > 0 {
+			patterns, masked := configuredModelPatterns(entry.Models)
+			if masked {
+				models = filterModelsByMasks(models, patterns)
+			} else if len(entry.Models) > 0 {
 				models = buildVertexCompatConfigModels(entry)
 			}
 			if authKind == "apikey" {
@@ -154,11 +165,15 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 	case "claude":
 		models = registry.GetClaudeModels()
 		if entry := resolveConfigClaudeKeyForConfig(cfg, a); entry != nil {
-			if len(entry.Models) > 0 {
+			patterns, masked := configuredModelPatterns(entry.Models)
+			if len(entry.Models) > 0 && !masked {
 				models = buildClaudeConfigModels(entry)
 				models = enrichConfiguredModelContexts(ctx, "claude", a, models)
 			} else {
 				models = s.upstreamModelsOrFallback(ctx, "claude", a, models, "anthropic", "claude", "claude")
+				if masked {
+					models = filterModelsByMasks(models, patterns)
+				}
 			}
 			if authKind == "apikey" {
 				excluded = entry.ExcludedModels
@@ -168,10 +183,18 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 	case "codex":
 		if authKind == "apikey" {
 			if entry := resolveConfigCodexKeyForConfig(cfg, a); entry != nil {
-				models = buildCodexConfigModels(entry)
-				if len(entry.Models) == 0 {
-					models = s.upstreamModelsOrFallback(ctx, "codex", a, models, "openai", "openai", "codex")
+				patterns, masked := configuredModelPatterns(entry.Models)
+				if len(entry.Models) == 0 || masked {
+					fallback := buildCodexConfigModels(entry)
+					if masked {
+						fallback = registry.GetCodexProModels()
+					}
+					models = s.upstreamModelsOrFallback(ctx, "codex", a, fallback, "openai", "openai", "codex")
+					if masked {
+						models = filterModelsByMasks(models, patterns)
+					}
 				} else {
+					models = buildCodexConfigModels(entry)
 					models = enrichConfiguredModelContexts(ctx, "codex", a, models)
 				}
 				excluded = entry.ExcludedModels
@@ -203,11 +226,15 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 	case "xai":
 		models = registry.GetXAIModels()
 		if entry := resolveConfigXAIKeyForConfig(cfg, a); entry != nil {
-			if len(entry.Models) > 0 {
+			patterns, masked := configuredModelPatterns(entry.Models)
+			if len(entry.Models) > 0 && !masked {
 				models = buildXAIConfigModels(entry)
 				models = enrichConfiguredModelContexts(ctx, "xai", a, models)
 			} else {
 				models = s.upstreamModelsOrFallback(ctx, "xai", a, models, "xai", "xai", "xai")
+				if masked {
+					models = filterModelsByMasks(models, patterns)
+				}
 			}
 			if authKind == "apikey" {
 				excluded = entry.ExcludedModels
@@ -220,7 +247,10 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 	case "meta":
 		models = registry.GetMetaModels()
 		if entry := resolveConfigMetaKeyForConfig(cfg, a); entry != nil {
-			if len(entry.Models) > 0 {
+			patterns, masked := configuredModelPatterns(entry.Models)
+			if masked {
+				models = filterModelsByMasks(models, patterns)
+			} else if len(entry.Models) > 0 {
 				models = buildMetaConfigModels(entry)
 			}
 			if authKind == "apikey" {
@@ -272,13 +302,17 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 					return false
 				}
 				isCompatAuth = true
-				ms := buildOpenAICompatibilityConfigModels(compat)
+				patterns, masked := configuredModelPatterns(compat.Models)
+				var ms []*ModelInfo
 				if providerKey == "" {
 					providerKey = "openai-compatibility"
 				}
-				if len(compat.Models) == 0 && len(s.pluginModelsForProvider(providerKey)) == 0 {
+				if masked {
+					ms = filterModelsByMasks(s.upstreamOpenAICompatibilityModels(ctx, a, compat.Name), patterns)
+				} else if len(compat.Models) == 0 && len(s.pluginModelsForProvider(providerKey)) == 0 {
 					ms = s.upstreamOpenAICompatibilityModels(ctx, a, compat.Name)
 				} else if len(compat.Models) > 0 {
+					ms = buildOpenAICompatibilityConfigModels(compat)
 					ms = enrichConfiguredModelContexts(ctx, "openai-compatibility", a, ms)
 				}
 				if len(ms) > 0 {
@@ -304,7 +338,9 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 						providerKey = "openai-compatibility"
 					}
 					ms := cached.models
-					if cached.discover && len(s.pluginModelsForProvider(providerKey)) == 0 {
+					if len(cached.maskPatterns) > 0 {
+						ms = filterModelsByMasks(s.upstreamOpenAICompatibilityModels(ctx, a, compatDisplayName), cached.maskPatterns)
+					} else if cached.discover && len(s.pluginModelsForProvider(providerKey)) == 0 {
 						ms = s.upstreamOpenAICompatibilityModels(ctx, a, compatDisplayName)
 					} else if !cached.discover {
 						ms = enrichConfiguredModelContexts(ctx, "openai-compatibility", a, ms)

@@ -31,9 +31,10 @@ var pluginHostHasAuthModelProvider = func(host *pluginhost.Host, provider string
 }
 
 type openAICompatibilityRegistrationEntry struct {
-	providerKey string
-	models      []*ModelInfo
-	discover    bool
+	providerKey  string
+	models       []*ModelInfo
+	discover     bool
+	maskPatterns []string
 }
 
 func (s *Service) newOpenAICompatibilityRegistrationCache() *openAICompatibilityRegistrationCache {
@@ -64,10 +65,14 @@ func newOpenAICompatibilityRegistrationCacheForConfig(cfg *config.Config) *openA
 		if providerName == "" {
 			providerName = "openai-compatibility"
 		}
+		patterns, masked := configuredModelPatterns(compat.Models)
 		entry := &openAICompatibilityRegistrationEntry{
 			providerKey: util.OpenAICompatibleProviderKey(providerName),
 			models:      buildOpenAICompatibilityConfigModels(compat),
-			discover:    len(compat.Models) == 0,
+			discover:    len(compat.Models) == 0 || masked,
+		}
+		if masked {
+			entry.maskPatterns = patterns
 		}
 		cache.byIndex[i] = entry
 		if _, exists := cache.byName[key]; !exists {

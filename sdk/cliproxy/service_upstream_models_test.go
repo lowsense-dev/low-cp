@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	internalconfig "github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/config"
 )
@@ -228,6 +229,114 @@ func TestCachedConfiguredModelsEnrichContextConcurrently(t *testing.T) {
 		models := GlobalModelRegistry().GetModelsForClient(auth.ID)
 		if len(models) != 1 || models[0].ID != "configured-alias" || models[0].ContextLength != 1048576 {
 			t.Fatalf("registered models for %s = %+v, want configured-alias with context 1048576", auth.ID, models)
+		}
+	}
+}
+
+func TestMaskedConfiguredProviderModelsFilterUpstream(t *testing.T) {
+	tests := []struct {
+		name     string
+		provider string
+		basePath string
+		path     string
+		response string
+		config   func(string) *config.Config
+		attrs    map[string]string
+	}{
+		{
+			name: "gemini", provider: "gemini", path: "/v1beta/models",
+			response: `{"models":[{"name":"models/alpha:free"},{"name":"models/beta"},{"name":"models/gamma:free"}]}`,
+			config: func(base string) *config.Config {
+				return &config.Config{GeminiKey: []internalconfig.GeminiKey{{APIKey: "test-key", BaseURL: base, Models: []internalconfig.GeminiModel{{Name: "*:free"}}}}}
+			},
+		},
+		{
+			name: "interactions", provider: "gemini-interactions", path: "/v1beta/models",
+			response: `{"models":[{"name":"models/alpha:free"},{"name":"models/beta"},{"name":"models/gamma:free"}]}`,
+			config: func(base string) *config.Config {
+				return &config.Config{InteractionsKey: []internalconfig.GeminiKey{{APIKey: "test-key", BaseURL: base, Models: []internalconfig.GeminiModel{{Name: "*:free"}}}}}
+			},
+		},
+		{
+			name: "claude", provider: "claude", path: "/v1/models",
+			response: `{"data":[{"id":"alpha:free"},{"id":"beta"},{"id":"gamma:free"}]}`,
+			config: func(base string) *config.Config {
+				return &config.Config{ClaudeKey: []internalconfig.ClaudeKey{{APIKey: "test-key", BaseURL: base, Models: []internalconfig.ClaudeModel{{Name: "*:free"}}}}}
+			},
+		},
+		{
+			name: "codex", provider: "codex", basePath: "/v1", path: "/v1/models",
+			response: `{"data":[{"id":"alpha:free"},{"id":"beta"},{"id":"gamma:free"}]}`,
+			config: func(base string) *config.Config {
+				return &config.Config{CodexKey: []internalconfig.CodexKey{{APIKey: "test-key", BaseURL: base + "/v1", Models: []internalconfig.CodexModel{{Name: "*:free"}}}}}
+			},
+		},
+		{
+			name: "xai", provider: "xai", basePath: "/v1", path: "/v1/models",
+			response: `{"data":[{"id":"alpha:free"},{"id":"beta"},{"id":"gamma:free"}]}`,
+			config: func(base string) *config.Config {
+				return &config.Config{XAIKey: []internalconfig.XAIKey{{APIKey: "test-key", BaseURL: base + "/v1", Models: []internalconfig.XAIModel{{Name: "*:free"}}}}}
+			},
+		},
+		{
+			name: "openai compatibility", provider: "openai-compatibility", basePath: "/v1", path: "/v1/models",
+			response: `{"data":[{"id":"alpha:free"},{"id":"beta"},{"id":"gamma:free"}]}`,
+			config: func(base string) *config.Config {
+				return &config.Config{OpenAICompatibility: []internalconfig.OpenAICompatibility{{
+					Name: "custom", BaseURL: base + "/v1",
+					Models:        []internalconfig.OpenAICompatibilityModel{{Name: "*:free"}},
+					APIKeyEntries: []internalconfig.OpenAICompatibilityAPIKey{{APIKey: "test-key"}},
+				}}}
+			},
+			attrs: map[string]string{"compat_name": "custom", "config_index": "0"},
+		},
+	}
+
+	for _, tt := range tests {
+		for _, cached := range []bool{false, true} {
+			if cached && tt.provider != "openai-compatibility" {
+				continue
+			}
+			name := tt.name
+			if cached {
+				name += "/cached"
+			}
+			t.Run(name, func(t *testing.T) {
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Path != tt.path {
+						t.Errorf("model list path = %q, want %q", r.URL.Path, tt.path)
+					}
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = io.WriteString(w, tt.response)
+				}))
+				defer server.Close()
+
+				attrs := map[string]string{"api_key": "test-key", "base_url": server.URL + tt.basePath}
+				for key, value := range tt.attrs {
+					attrs[key] = value
+				}
+				auth := &coreauth.Auth{ID: "mask-" + name, Provider: tt.provider, Attributes: attrs}
+				cfg := tt.config(server.URL)
+				service := &Service{cfg: cfg}
+				var cache *openAICompatibilityRegistrationCache
+				if cached {
+					cache = newOpenAICompatibilityRegistrationCacheForConfig(cfg)
+				}
+				t.Cleanup(func() { GlobalModelRegistry().UnregisterClient(auth.ID) })
+
+				service.registerModelsForAuthWithCache(t.Context(), auth, cache)
+
+				var ids []string
+				for _, model := range GlobalModelRegistry().GetModelsForClient(auth.ID) {
+					if model != nil {
+						ids = append(ids, model.ID)
+					}
+				}
+				sort.Strings(ids)
+				if want := []string{"alpha:free", "gamma:free"}; !reflect.DeepEqual(ids, want) {
+					t.Fatalf("registered models = %v, want %v", ids, want)
+				}
+			})
 		}
 	}
 }

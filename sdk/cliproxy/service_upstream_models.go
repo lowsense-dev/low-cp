@@ -110,6 +110,60 @@ func upstreamModelHeaders(attrs map[string]string) map[string]string {
 	return headers
 }
 
+// configuredModelPatterns returns the configured upstream model names and
+// reports whether any entry is a wildcard mask (contains '*').
+func configuredModelPatterns[T modelEntry](models []T) ([]string, bool) {
+	patterns := make([]string, 0, len(models))
+	masked := false
+	for _, model := range models {
+		name := strings.TrimSpace(model.GetName())
+		if name == "" {
+			continue
+		}
+		if strings.Contains(name, "*") {
+			masked = true
+		}
+		patterns = append(patterns, name)
+	}
+	return patterns, masked
+}
+
+// filterModelsByMasks keeps models whose ID or upstream name matches any
+// case-insensitive '*' pattern. An empty pattern list keeps everything.
+func filterModelsByMasks(models []*ModelInfo, patterns []string) []*ModelInfo {
+	if len(patterns) == 0 {
+		return models
+	}
+	normalized := make([]string, 0, len(patterns))
+	for _, pattern := range patterns {
+		if p := strings.ToLower(strings.TrimSpace(pattern)); p != "" {
+			normalized = append(normalized, p)
+		}
+	}
+	if len(normalized) == 0 {
+		return nil
+	}
+	out := make([]*ModelInfo, 0, len(models))
+	for _, model := range models {
+		if model == nil {
+			continue
+		}
+		id := strings.ToLower(strings.TrimSpace(model.ID))
+		upstreamName := strings.ToLower(strings.TrimSpace(model.MetadataModelID))
+		matched := false
+		for _, pattern := range normalized {
+			if matchWildcard(pattern, id) || (upstreamName != "" && matchWildcard(pattern, upstreamName)) {
+				matched = true
+				break
+			}
+		}
+		if matched {
+			out = append(out, model)
+		}
+	}
+	return out
+}
+
 func (s *Service) upstreamModelsOrFallback(ctx context.Context, family string, auth *coreauth.Auth, fallback []*ModelInfo, ownedBy, modelType, metadataChannel string) []*ModelInfo {
 	models, err := upstreamModelList(ctx, family, auth)
 	if err != nil || len(models) == 0 {

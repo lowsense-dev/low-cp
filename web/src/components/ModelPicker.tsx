@@ -24,7 +24,11 @@ export function ModelPicker({ models, loading, selected, onChange }: { models: A
   }, []);
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? models.filter((m) => m.id.toLowerCase().includes(q) || m.owned_by?.toLowerCase().includes(q)) : models;
+    if (!q) return models;
+    // A mask with * / ? matches the whole model id (e.g. "*:free"); plain text stays a substring search.
+    if (!q.includes("*") && !q.includes("?")) return models.filter((m) => m.id.toLowerCase().includes(q) || m.owned_by?.toLowerCase().includes(q));
+    const mask = new RegExp(`^${q.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`);
+    return models.filter((m) => mask.test(m.id.toLowerCase()));
   }, [models, query]);
 
   const groups = useMemo(() => {
